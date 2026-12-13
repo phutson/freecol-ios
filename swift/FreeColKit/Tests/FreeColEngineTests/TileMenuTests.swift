@@ -77,6 +77,35 @@ import Testing
         }
     }
 
+    /// What the info panel says of the tiles round the player's units,
+    /// against Java's (TileInfoOracle.java).
+    @Test(arguments: ["commands", "natives", "diplomacy", "combat"])
+    func tileInfoAsJava(_ name: String) throws {
+        try Messages.$scopedBundle.withValue(GameEngineTests.english) {
+            let archive = try ZipArchive(contentsOf: PlayerViewTests.oracle.appendingPathComponent("tileinfo.zip"))
+            let java = try JSONValue.parse(try #require(try archive.contents(of: name + ".json")))
+            let saved = try FreeColSavegameFile(url: PlayerViewTests.oracle.appendingPathComponent(
+                "games/freecol-\(name)-seed1.fsg")).readServerGame()
+            let server = try #require(saved.game as? ServerGame)
+            let human = try #require(server.livePlayers.first { !$0.isAI })
+            let view = try PlayerView(of: server, for: human)
+            var diffs: [String] = []
+            let tiles = (java.objectValue ?? [:]).sorted { $0.key < $1.key }
+            #expect(tiles.count > 20)
+            for (key, value) in tiles {
+                let xy = key.split(separator: " ").compactMap { Int($0) }
+                let info = view.tileInfo(try #require(view.tile(MapPosition(x: xy[0], y: xy[1]))))
+                let ours = info.explored
+                    ? [info.label, info.owner ?? "-", info.defence, info.movement]
+                        + info.production.map { "\($0.typeId) \($0.amount)" }
+                    : [info.label]
+                let theirs = (value.arrayValue ?? []).map { $0.stringValue ?? "" }
+                if ours != theirs { diffs.append("\(key): ours \(ours), Java's \(theirs)") }
+            }
+            #expect(diffs.isEmpty, Comment(rawValue: "\(diffs.count):\n" + diffs.prefix(5).joined(separator: "\n")))
+        }
+    }
+
     @Test func renameAndActivateAll() async throws {
         let engine = try await RequestTests.engine("commands")
         let colony = try #require(await engine.snapshot().colonies.first)

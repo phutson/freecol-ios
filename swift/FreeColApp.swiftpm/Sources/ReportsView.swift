@@ -25,18 +25,26 @@ struct ReportsView: View {
     @Environment(GameStore.self) private var store
     let reports: GameStore.Reports
     let snapshot: GameSnapshot
-    @State private var tab = 0
     @State private var produced: ProductionReport?
     @State private var chosen = Set<String>()
 
     static let titles = ["Congress", "Religion", "Military", "Naval", "Cargo", "Colonies", "Labour", "Trade",
                          "Production", "Requirements", "Education", "Natives", "Foreign affairs", "Exploration",
-                         "History"]
+                         "History", "Turn report", "High scores"]
+
+    /// Java's keys for the reports (FreeColMessages.properties,
+    /// "report*Action.accelerator"), by tab: the function keys, some
+    /// with Shift.
+    /// Java's High Scores has none.
+    static let keys: [(function: Int, shift: Bool)?] = [
+        (6, false), (1, false), (7, false), (8, false), (1, true), (3, false), (2, false), (9, false),
+        (4, true), (12, false), (5, true), (5, false), (4, false), (2, true), (3, true), (11, false), nil,
+    ]
 
     var body: some View {
         NavigationStack {
             List {
-                switch tab {
+                switch store.reportsTab {
                 case 0: congress
                 case 1: religion
                 case 2: units(reports.military)
@@ -51,20 +59,55 @@ struct ReportsView: View {
                 case 11: natives
                 case 12: foreign
                 case 13: exploration
-                default: history
+                case 14: history
+                case 15: turn
+                default: HighScoresList(scores: reports.highScores)
                 }
             }
             .navigationTitle("Reports")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Picker("Report", selection: $tab) {
+                    Picker("Report", selection: Binding(get: { store.reportsTab },
+                                                        set: { store.reportsTab = $0 })) {
                         ForEach(Array(Self.titles.enumerated()), id: \.offset) { i, t in Text(t).tag(i) }
                     }
                     .pickerStyle(.menu)
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { store.closeReports() } }
             }
+        }
+    }
+
+    /// This turn's messages, in the order they came (Java's turn report,
+    /// grouped by nothing as its options are by default).  Those about
+    /// a colony, Europe or a unit in either open it.
+    @ViewBuilder private var turn: some View {
+        if store.turnMessages.isEmpty {
+            Text("No messages this turn.").foregroundStyle(.secondary)
+        }
+        ForEach(Array(store.turnMessages.enumerated()), id: \.offset) { _, m in
+            Button { Task { await store.openMessageSubject(m) } } label: {
+                HStack(alignment: .top, spacing: 10) {
+                    subjectIcon(m).frame(width: 32, height: 32)
+                    Text(m.text).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func subjectIcon(_ m: MessageSnapshot) -> some View {
+        let id = m.displayId ?? m.sourceId ?? ""
+        if snapshot.unit(id) != nil, let images = store.images {
+            UnitIcon(unitId: id, snapshot: snapshot, images: images, size: 30)
+        } else if id.hasPrefix("model.goods."), let images = store.images {
+            GoodsIcon(typeId: id, images: images, size: 24)
+        } else if snapshot.colony(id) != nil {
+            Image(systemName: "house")
+        } else if id.hasPrefix("europe") {
+            Image(systemName: "ferry")
+        } else {
+            Image(systemName: "envelope")
         }
     }
 
@@ -279,5 +322,52 @@ struct ReportsView: View {
     private func name(_ id: String) -> String {
         let last = id.split(separator: ".").last.map(String.init) ?? id
         return last.prefix(1).uppercased() + last.dropFirst()
+    }
+}
+
+/// The high scores (ReportHighScoresPanel): each score with who made it
+/// and how far they got, best first.
+struct HighScoresList: View {
+    let scores: [HighScoreRow]
+
+    var body: some View {
+        if scores.isEmpty { Text("No high scores yet.").foregroundStyle(.secondary) }
+        ForEach(Array(scores.enumerated()), id: \.offset) { _, s in
+            Section {
+                ForEach(Array(s.lines.enumerated()), id: \.offset) { _, l in
+                    LabeledContent(l.label, value: l.value)
+                }
+                LabeledContent("Retired:", value: Date(timeIntervalSince1970: Double(s.date) / 1000)
+                    .formatted(date: .abbreviated, time: .shortened))
+            } header: {
+                HStack {
+                    Text(String(s.score)).font(.title3).bold().monospacedDigit()
+                    Text(s.headline).font(.headline)
+                }
+                .textCase(nil)
+            }
+        }
+    }
+}
+
+/// The high scores after retiring, with whether the score earned a
+/// place (Java's high scores panel with "highscores.yes" or ".no").
+struct RetiredView: View {
+    @Environment(GameStore.self) private var store
+    let earned: Bool
+    let scores: [HighScoreRow]
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Text(earned ? "You achieved a new high score!" : "You did not exceed the current high score.")
+                    .font(.headline)
+                HighScoresList(scores: scores)
+            }
+            .navigationTitle("High scores")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { store.closeRetired() } }
+            }
+        }
     }
 }

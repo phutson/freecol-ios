@@ -34,6 +34,8 @@ the game's data files. None of the Java code is here.
   original game, used by the tests.
 - `doc/swift-port-plan.md`: the plan for the port, with what each step
   ported and how it was checked.
+- `doc/expansion-plan.md`: what comes after the port: a larger game with
+  railways, in a new repository, and a web version.
 - `LICENSE`: the GNU General Public License, version 2, as for FreeCol.
 
 ## Building and testing
@@ -63,12 +65,23 @@ when the dumps are not present.
 
 ## Status
 
-The game model, data loading, XML, the new turn, the turn cycle, and the
-players' commands for units, colonies, goods, Europe, moving, dealing with
-natives, combat, diplomacy, the monarch and independence, and making a new
-game with its map, are ported, and an engine actor runs them for a user
-interface. The AI (which the REF needs to arrive) and
-the user interface are still to come. See `doc/swift-port-plan.md`.
+The port is playable. The game model, data loading, the turn cycle, all of
+the players' commands, the AI, and a new game with its map are ported and
+checked against Java. An iPad app and a Mac app (Mac Catalyst, from the same
+app package) play it, with sound and music. What remains (translations, the
+tutorial, the victory screen, speed on large maps, release) is listed in
+`doc/swift-port-plan.md`.
+
+## Plans
+
+FreeCol is GPL, so it can't go in the App Store. The next steps are:
+
+- a web version;
+- in a new repository built from this one, a larger game with railways
+  and industry.
+
+This repository stays a faithful port, checked against Java. See
+`doc/expansion-plan.md`.
 
 ## Licence
 

@@ -65,13 +65,26 @@ struct GameCommands: Commands {
             Button("Europe") { Task { await store.openEurope() } }
                 .keyboardShortcut("e", modifiers: [])
                 .disabled(store.snapshot?.europe == nil || store.busy)
-            Button("Reports") { Task { await store.openReports() } }
-                .disabled(!store.hasGame || store.busy)
             Button("Trade Routes") { Task { await store.openRoutes() } }
                 .keyboardShortcut("t", modifiers: [])
                 .disabled(!store.hasGame || store.busy)
             Divider()
             Button("Sound…") { store.soundSettingsShown = true }
+            Divider()
+            Button("Retire…") { store.retirePrompt = true }
+                .disabled(!store.hasGame || store.busy)
+        }
+        // Java's keys: the function keys, some with Shift.
+        CommandMenu("Reports") {
+            ForEach(Array(ReportsView.titles.enumerated()), id: \.offset) { i, title in
+                let button = Button(title) { Task { await store.openReports(at: i) } }
+                    .disabled(!store.hasGame || store.busy)
+                if let key = ReportsView.keys[i] {
+                    button.keyboardShortcut(Self.functionKey(key.function), modifiers: key.shift ? .shift : [])
+                } else {
+                    button
+                }
+            }
         }
         CommandMenu("Unit") {
             unit("Done", key: " ") { .skip(unitId: $0) }
@@ -104,6 +117,11 @@ struct GameCommands: Commands {
             move("Move West", "W", .leftArrow)
             move("Move North-West", "NW", .home)
         }
+    }
+
+    /// F1 to F12, as the key equivalents AppKit and UIKit use.
+    static func functionKey(_ n: Int) -> KeyEquivalent {
+        KeyEquivalent(Character(UnicodeScalar(0xF703 + n)!))
     }
 
     private func play(_ title: String, _ action: GameEngine.PlayAction, key: KeyEquivalent,

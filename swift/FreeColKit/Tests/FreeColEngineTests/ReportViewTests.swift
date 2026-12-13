@@ -29,6 +29,31 @@ import Testing
 /// Java's (ReportOracle.java).
 @Suite struct ReportViewTests {
 
+    /// The turn report and the messages shown leave out what Java's
+    /// client options hide by default: each message type whose option
+    /// defaults to false.
+    @Test func messagesShownAsJavaDefaults() throws {
+        let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let xml = try String(contentsOf: repository.appendingPathComponent("data/base/client-options.xml"),
+                             encoding: .utf8)
+        var off: Set<String> = []
+        let pattern = try Regex(#"<booleanOption id="([^"]+)"\s+defaultValue="false""#)
+        for m in xml.matches(of: pattern) { off.insert(String(m.output[1].substring ?? "")) }
+        #expect(off.contains("model.option.guiShowGoodsMovement"))
+        let types: [ModelMessage.MessageType] = [
+            .buildingCompleted, .combatResult, .demands, .disasters, .foreignDiplomacy, .giftGoods,
+            .goodsMovement, .governmentEfficiency, .lostCityRumour, .marketPrices, .missingGoods,
+            .sonsOfLiberty, .tutorial, .unitAdded, .unitArrived, .unitDemoted, .unitImproved, .unitLost,
+            .unitRepaired, .warehouseCapacity, .warning, .default,
+        ]
+        for t in types {
+            let m = MessageSnapshot(id: nil, messageType: t.javaName, text: "", sourceId: nil, displayId: nil)
+            let javaShows = t == .default || t.optionName.map { !off.contains($0) } ?? true
+            #expect(m.shownByDefault == javaShows, "\(t.javaName)")
+        }
+    }
+
     static let views = ["commands-dutch": "freecol-commands-seed1.fsg", "europe-dutch": "freecol-europe-seed1.fsg",
                         "fathers-dutch": "freecol-turncycle-fathers-seed1.fsg",
                         "colonyai-english": "freecol-colonyai-seed1.fsg", "combat-dutch": "freecol-combat-seed1.fsg",

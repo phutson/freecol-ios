@@ -4,6 +4,9 @@ The approach: build a Swift engine with no UI first, and check it against
 the Java game at every step. Only then put a UI on top. The Java code
 serves as the reference for correct behavior throughout.
 
+What comes after the port (a larger game with railways, in a new
+repository, and a web version) is planned in `expansion-plan.md`.
+
 ## Phase 0: Decisions and comparison tools (before any Swift)
 
 ### Decisions to make first
@@ -11,7 +14,8 @@ serves as the reference for correct behavior throughout.
 - **License:** FreeCol is GPL v2+, so a port must stay GPL. The App
   Store's terms have long been considered at odds with the GPL. Decide
   early whether this is a personal or sideloaded build, or something to
-  publish.
+  publish.  (Settled since: not the App Store.  The Mac app is signed for
+  outside it, and a web version is planned; see `expansion-plan.md`.)
 - **Scope for version 1:** single-player only, the `classic` and `freecol`
   rulesets, iPad first (the map needs the screen space), iOS 17+, Swift 6.
 - **Defer:** multiplayer, the metaserver, mods (other than how the rules
@@ -3016,6 +3020,36 @@ trade at settlements).
 - Optional: mods, Game Center.
 - Release: depends on the license decision from Phase 0.
 
+### Status: the turn report and high scores
+
+- **Turn report** (ReportTurnPanel, F11): the turn's messages in the order
+  they came, as Java's options group them by default (not at all), each
+  opening the colony, Europe or unit it is about.  The messages shown,
+  here and on the map, leave out what Java's client options hide by
+  default (goods movement), checked against `data/base/client-options.xml`.
+  Java's client also drops DEFAULT messages, as their option name is
+  empty and reading it throws; that looks like a bug, and they are shown.
+- **High scores** (HighScore): the table of the best ten, the levels, the
+  file and the report, checked against Java (`HighScoreOracle.java`,
+  `highscores.zip`):
+  - 32 entries from four games, with scores at each level's boundary, a
+    negative one and ties, and the table after each;
+  - Java's file read back, and the report panel's rows;
+  - where Java's checkHighScore places 16 made-up scores in made-up
+    tables (full and part full, ties, a game twice, the null UUID).
+  Four bugs planted are caught: the level boundaries, a game's equal
+  score replacing its old one, an equal score taking a full table's last
+  place, and the null UUID taken for a game.  A score is recorded when a
+  human wins (the server's "not yet ported" there is gone) and on
+  retiring (Java's Retire, in the Game menus, which asks first, ends the
+  game and shows the table with "You achieved a new high score!" or not).
+  The report is the last of the reports tabs (Java gives it no key).
+  The file is `HighScores.xml` in the app's Application Support.
+  Retiring was seen in the iPad simulator.
+- **Not done:** Java's victory dialog at the end of a game (the client's
+  gameEnded handler), and so what a win shows.  The turn report with
+  messages in it was not seen, as the turn tried brought none.
+
 ### Status: sound and music done
 
 - **Files:** iOS can not play Ogg Vorbis, so `swift/scripts/convert-audio.sh`
@@ -3285,11 +3319,21 @@ as it can with the iOS app.
   from 0.25 to 2, as pinching does.  Checked on the Mac (- to the
   smallest, where Zoom Out is disabled; 0 back) and the iPad simulator
   (+ zooms in).
+- **Hover:** resting the pointer on a tile shows what Java's info panel
+  says of it (InfoPanel.fillTilePanel): its label, owner, defence bonus,
+  movement cost and what it could make, or "Unexplored".  It is checked
+  against Java (`TileInfoOracle.java`, `tileinfo.zip`, in TileMenuTests)
+  for the tiles round the human player's units in four games.  Two bugs
+  planted (the movement cost not divided by three, production in the
+  wrong order) are caught.  While choosing where to go, the path follows
+  the pointer and one click goes, as Java's updateGoto on the mouse
+  moving.  Checked on the Mac through Accessibility.
+- **Reports:** a Reports menu with each report on Java's keys (F1 to
+  F12, some with Shift).  Checked on the Mac: the keys open the reports
+  and switch between them while open.
 - **Not done:**
   - **Map controls:** no scroll wheel or trackpad panning.  Dragging and
     pinching work.
-  - **Hover:** the map shows nothing on hover.
-  - **Reports:** none of Java's per-report function keys.
   - **Look:** not seen.  Nobody has looked at the Mac window or listened
     to its sound.
   - **Release:** distribution signing and notarization.

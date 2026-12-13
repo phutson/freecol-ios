@@ -87,10 +87,39 @@ final class GameStore {
 
     /// Whether the player is asked to stop the game for a new one.
     var stopGamePrompt = false
+    /// Whether the player is asked to retire.
+    var retirePrompt = false
+    /// The high scores after retiring, with whether the score earned a
+    /// place, shown once the game has stopped.
+    private(set) var retired: (earned: Bool, scores: [HighScoreRow])?
+
+    /// The high scores file (Java's HighScores.xml in its user data).
+    static var highScoreFile: URL {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        return support.appendingPathComponent("HighScores.xml")
+    }
+
+    /// Retire (Java's RetireAction): the score goes in the high scores if
+    /// it earns a place, the game stops, and the high scores are shown.
+    func retire() async {
+        guard let engine else { return }
+        let earned = await engine.retire()
+        let scores = await engine.highScores()
+        stopGame()
+        retired = (earned, scores)
+    }
+
+    func closeRetired() {
+        retired = nil
+    }
     /// Choosing a goto destination: the tile tapped and the path to it.
     private(set) var choosingGoto = false
     private(set) var gotoTarget: MapPosition?
     private(set) var gotoPath: UnitPath?
+    /// The tile the pointer rests on, and what the info panel says of it.
+    private(set) var hoverTile: MapPosition?
+    private(set) var hoverInfo: TileInfo?
     /// The goto is being chosen by dragging from the unit.
     private(set) var draggingGoto = false
     /// A question the client asks before going on.
@@ -108,6 +137,8 @@ final class GameStore {
     var spiedColony: ColonyScreen?
     /// The messages of this turn, newest last.
     private(set) var messages: [String] = []
+    /// The same messages whole, for the turn report.
+    private(set) var turnMessages: [MessageSnapshot] = []
     /// The colony being looked at, as its panel shows it.
     private(set) var colony: ColonyScreen?
     /// Europe, when the player is looking at it.
@@ -185,6 +216,7 @@ final class GameStore {
             }.value
             engine = loaded.0
             images = loaded.1
+            await loaded.0.setHighScoreFile(Self.highScoreFile)
             snapshot = await loaded.0.snapshot()
             if let nation = snapshot?.player?.nationId { audio?.play("sound.intro." + nation) }
             await play(.startTurn)
@@ -274,7 +306,10 @@ final class GameStore {
     }
 
     private func apply(_ r: CommandResult) async {
-        if r.snapshot.turn != snapshot?.turn { messages = [] }
+        if r.snapshot.turn != snapshot?.turn {
+            messages = []
+            turnMessages = []
+        }
         snapshot = r.snapshot
         notices += r.notices
         if let refusal = r.refusal {
@@ -285,9 +320,13 @@ final class GameStore {
         for text in r.notices { AccessibilityNotification.Announcement(text).post() }
         for e in r.events {
             switch e {
-            case .message(let m):
+            case .message(let m) where m.shownByDefault:
                 messages.append(m.text)
+                turnMessages.append(m)
                 AccessibilityNotification.Announcement(m.text).post()
+            case .message:
+                // Hidden by Java's client options by default.
+                break
             case .attack: combats += 1
             case .request(.nativeTrade(let screen)): trade = screen
             case .request(.negotiation(let n)): negotiation = n
@@ -344,10 +383,16 @@ final class GameStore {
         let requirements: [RequirementsRow]
         let trade: TradeReport
         let productionGoods: [(id: String, name: String)]
+        let highScores: [HighScoreRow]
     }
 
-    func openReports() async {
+    /// The report shown, by its place in ReportsView.titles.
+    var reportsTab = 0
+
+    /// Open the reports, at one of them.
+    func openReports(at tab: Int? = nil) async {
         guard let engine else { return }
+        if let tab { reportsTab = tab }
         reports = Reports(congress: await engine.congressReport(), religion: await engine.religionReport(),
                           military: await engine.unitReport(military: true),
                           naval: await engine.unitReport(military: false), cargo: await engine.cargoReport(),
@@ -355,7 +400,8 @@ final class GameStore {
                           exploration: await engine.explorationReport(), foreign: await engine.foreignReport(),
                           history: await engine.historyReport(), labour: await engine.labourReport(),
                           natives: await engine.nativesReport(), requirements: await engine.requirementsReport(),
-                          trade: await engine.tradeReport(), productionGoods: await engine.productionGoods())
+                          trade: await engine.tradeReport(), productionGoods: await engine.productionGoods(),
+                          highScores: await engine.highScores())
     }
 
     func productionReport(_ goodsTypeIds: [String]) async -> ProductionReport? {
@@ -391,6 +437,38 @@ final class GameStore {
 
     func closeReports() {
         reports = nil
+    }
+
+    /// Go to what a message of the turn report is about: its colony,
+    /// Europe, or the colony a unit is in (Java's report links).
+    func openMessageSubject(_ m: MessageSnapshot) async {
+        guard let snapshot else { return }
+        for id in [m.displayId, m.sourceId].compactMap({ $0 }) {
+            if snapshot.colony(id) != nil {
+                closeReports()
+                return await openColony(id)
+            }
+            if id.hasPrefix("europe") {
+                closeReports()
+                return await openEurope()
+            }
+            if let u = snapshot.unit(id) {
+                switch u.place {
+                case .building(let c, _), .colonyTile(let c, _):
+                    closeReports()
+                    return await openColony(c)
+                case .europe:
+                    closeReports()
+                    return await openEurope()
+                case .tile(let p) where snapshot.colonies.contains(where: { $0.position == p }):
+                    if let c = snapshot.colonies.first(where: { $0.position == p }) {
+                        closeReports()
+                        return await openColony(c.id)
+                    }
+                default: break
+                }
+            }
+        }
     }
 
     // MARK: Saving and loading
@@ -619,6 +697,21 @@ final class GameStore {
         draggingGoto = false
         gotoTarget = nil
         gotoPath = nil
+    }
+
+    /// The pointer rests on a tile, or has left the map: describe it,
+    /// and in choosing where to go, show the way there (Java's
+    /// updateGoto on the mouse moving).
+    func hover(_ p: MapPosition?) async {
+        guard p != hoverTile else { return }
+        hoverTile = p
+        guard let p, let engine else { return hoverInfo = nil }
+        let info = await engine.tileInfo(p)
+        if hoverTile == p { hoverInfo = info }
+        if choosingGoto, !draggingGoto, let id = activeUnitId {
+            let path = await engine.gotoPath(id, to: p)
+            if hoverTile == p, choosingGoto { gotoTarget = p; gotoPath = path }
+        }
     }
 
     /// A drag from the active unit is over a tile: show the way there,

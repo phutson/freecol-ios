@@ -17,6 +17,7 @@
 //  along with FreeCol.  If not, see <http://www.gnu.org/licenses/>.
 //
 
+import struct Foundation.URL
 import FreeColCore
 import FreeColIO
 import FreeColUtil
@@ -36,6 +37,10 @@ public final class ServerGame: Game {
 
     /// The sessions waiting for answers (Java's static Session map).
     public let sessions = Sessions()
+
+    /// The high scores file (Java's FreeColDirectories.getHighScoreFile),
+    /// or nil to keep none.
+    public var highScoreFile: URL?
 
     /// A completely new game, before its players and map
     /// (ServerGame(Specification, Random)): the nations to choose from,

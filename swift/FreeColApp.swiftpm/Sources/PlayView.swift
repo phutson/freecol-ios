@@ -36,12 +36,20 @@ struct PlayView: View {
                     onLongPress: { p in Task { await store.openTileMenu(p) } },
                     onGotoDrag: { p in Task { await store.dragGoto(to: p) } },
                     onGotoDrop: { p in Task { await store.dropGoto(at: p) } },
+                    onHover: { p in Task { await store.hover(p) } },
                     zoom: Binding(get: { store.mapZoom }, set: { store.mapZoom = $0 }))
                 .ignoresSafeArea()
             ZoomButtons()
                 .padding()
                 .padding(.top, 70)
                 .frame(maxWidth: .infinity, alignment: .trailing)
+            if let info = store.hoverInfo {
+                TileInfoCard(info: info, images: images)
+                    .padding()
+                    .padding(.top, 70)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .allowsHitTesting(false)
+            }
             VStack(spacing: 0) {
                 TopBar(snapshot: snapshot)
                 Spacer()
@@ -113,6 +121,7 @@ struct TopBar: View {
                 Button("New game…") { store.stopGamePrompt = true }
                 Button("Save…") { store.savePrompt = true }
                 Button("Sound…") { store.soundSettingsShown = true }
+                Button("Retire…") { store.retirePrompt = true }
             }
             if snapshot.europe != nil {
                 Button("Europe") { Task { await store.openEurope() } }
@@ -149,6 +158,13 @@ struct TopBar: View {
                isPresented: Binding(get: { store.stopGamePrompt }, set: { store.stopGamePrompt = $0 })) {
             Button("Stop Game", role: .destructive) { store.stopGame() }
             Button("Cancel", role: .cancel) {}
+        }
+        .alert("Are you sure you want to retire?",
+               isPresented: Binding(get: { store.retirePrompt }, set: { store.retirePrompt = $0 })) {
+            Button("Retire", role: .destructive) { Task { await store.retire() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Your score goes in the high scores if it earns a place, and the game ends.")
         }
     }
 }
@@ -230,7 +246,9 @@ struct UnitPanel: View {
                 Text("Moves \(moves) · \(unit.state.lowercased())").font(.subheadline).foregroundStyle(.secondary)
                 actions
                 if store.choosingGoto && !store.draggingGoto {
-                    Text(store.gotoPath == nil ? "Tap where to go." : "Tap again to go there.")
+                    // With a pointer, the way follows it and one click goes.
+                    Text(store.gotoPath == nil ? "Tap where to go."
+                         : store.hoverTile != nil ? "Click to go there." : "Tap again to go there.")
                         .font(.callout)
                 }
             }
@@ -469,6 +487,39 @@ struct Dialogs: ViewModifier {
 
 /// Zooming the map in and out, for a mouse or a finger that does not
 /// pinch (Java's zoom in and out actions).
+/// What the pointer rests on (Java's info panel for a tile): its name,
+/// owner, defence, movement and what it could make.
+struct TileInfoCard: View {
+    let info: TileInfo
+    let images: MapImageStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(info.label).font(.headline)
+            if info.explored {
+                if let owner = info.owner { Text(owner).font(.subheadline) }
+                Text(info.defence).font(.caption)
+                Text(info.movement).font(.caption)
+                if !info.production.isEmpty {
+                    HStack(spacing: 6) {
+                        ForEach(info.production, id: \.typeId) { g in
+                            HStack(spacing: 1) {
+                                GoodsIcon(typeId: g.typeId, images: images, size: 16)
+                                Text("\(g.amount)").font(.caption).monospacedDigit()
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("\(g.amount) \(g.name)")
+                        }
+                    }
+                }
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: 240, alignment: .leading)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+
 struct ZoomButtons: View {
     @Environment(GameStore.self) private var store
 

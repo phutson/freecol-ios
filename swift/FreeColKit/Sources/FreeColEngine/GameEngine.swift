@@ -565,6 +565,35 @@ public actor GameEngine {
         }
     }
 
+    // MARK: High scores
+
+    /// Keep high scores in a file (the app's), or none.
+    public func setHighScoreFile(_ url: URL?) {
+        game.highScoreFile = url
+    }
+
+    /// The high scores, as the report shows them.
+    public func highScores() -> [HighScoreRow] {
+        guard let url = game.highScoreFile else { return [] }
+        return Messages.$scopedBundle.withValue(messages) { highScoreRows(HighScore.load(url)) }
+    }
+
+    /// Retire: put the human player's score in the high scores, if it
+    /// earns a place (the server's retire).  The game is over for the
+    /// player, who leaves it; with one human there is nobody left to
+    /// tell, so the player's withdrawal is not played out.
+    ///
+    /// - Returns: Whether the score earned a place.
+    public func retire() -> Bool {
+        guard let url = game.highScoreFile else { return false }
+        return Messages.$scopedBundle.withValue(messages) { HighScore.record(human, in: url) }
+    }
+
+    /// What the info panel says of a tile, for the pointer resting on it.
+    public func tileInfo(_ position: MapPosition) -> TileInfo? {
+        Messages.$scopedBundle.withValue(messages) { play.view.tile(position).map { play.view.tileInfo($0) } }
+    }
+
     /// The player's trade routes, and what they can be made of.
     public func tradeRoutes() -> TradeRoutesScreen {
         Messages.$scopedBundle.withValue(messages) { play.view.tradeRoutesScreen() }

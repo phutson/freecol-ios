@@ -40,6 +40,9 @@ struct MapView: View {
     var onGotoDrag: (MapPosition) -> Void = { _ in }
     /// The drag from the active unit let go, over a tile or off the map.
     var onGotoDrop: (MapPosition?) -> Void = { _ in }
+    /// The pointer resting on a tile, or leaving the map (a Mac or a
+    /// trackpad).
+    var onHover: (MapPosition?) -> Void = { _ in }
 
     /// The zoom, kept by the caller so keys and buttons can change it.
     @Binding var zoom: CGFloat
@@ -85,6 +88,12 @@ struct MapView: View {
                     onLongPress(tile)
                 }
             })
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let point): onHover(tile(at: point, geometry.size, centre))
+                case .ended: onHover(nil)
+                }
+            }
             .background(SecondaryClickReader { point in
                 if let tile = tile(at: point, geometry.size, centre) { onLongPress(tile) }
             })

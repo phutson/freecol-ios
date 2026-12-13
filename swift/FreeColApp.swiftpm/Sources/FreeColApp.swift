@@ -69,6 +69,10 @@ struct ContentView: View {
         .sheet(isPresented: Binding(get: { store.soundSettingsShown }, set: { store.soundSettingsShown = $0 })) {
             SoundSettings().environment(store)
         }
+        // After retiring, over the setup screen.
+        .sheet(isPresented: Binding(get: { store.retired != nil }, set: { if !$0 { store.closeRetired() } })) {
+            if let r = store.retired { RetiredView(earned: r.earned, scores: r.scores).environment(store) }
+        }
     }
 }
 

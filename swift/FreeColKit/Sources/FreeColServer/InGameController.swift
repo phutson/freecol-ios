@@ -155,8 +155,8 @@ public final class InGameController {
             // Has the current player won?  Not an AI in a game with one
             // human, which would stop revenge mode.
             if let winner, winner === current, !(singlePlayer && winner.isAI) {
-                if !winner.isAI { throw NotYetPorted("high scores (HighScore.newHighScore)") }
-                cs.add(.all(), message: GameEndedMessage(winner, false))
+                let highScore = !winner.isAI && game.highScoreFile.map { HighScore.record(winner, in: $0) } == true
+                cs.add(.all(), message: GameEndedMessage(winner, highScore))
                 try sendToAll(cs)
                 cs.clear()
             }

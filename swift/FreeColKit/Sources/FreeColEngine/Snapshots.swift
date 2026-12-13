@@ -331,6 +331,14 @@ public struct MessageSnapshot: Sendable, Equatable {
     public let text: String
     public let sourceId: String?
     public let displayId: String?
+
+    /// Whether Java's client shows it with its default options
+    /// (data/base/client-options.xml, "guiShow*"): all but goods
+    /// movement.  Java's client drops DEFAULT messages, as their option
+    /// name is empty and reading it throws; they are shown here.
+    public var shownByDefault: Bool {
+        messageType != "GOODS_MOVEMENT"
+    }
 }
 
 /// Something the player was shown happening, for the interface to

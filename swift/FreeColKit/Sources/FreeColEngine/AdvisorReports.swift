@@ -572,3 +572,47 @@ extension PlayerView {
         }
     }
 }
+
+/// A high score as the report shows it (ReportHighScoresPanel).
+public struct HighScoreRow: Sendable, Equatable {
+    public let score: Int
+    /// "Governor … of …", or "President" after independence.
+    public let headline: String
+    /// The labelled values, as the panel lays them out.
+    public let lines: [(label: String, value: String)]
+    /// When it was made, in milliseconds since 1970.
+    public let date: Int64
+
+    public static func == (a: HighScoreRow, b: HighScoreRow) -> Bool {
+        a.score == b.score && a.headline == b.headline && a.date == b.date
+            && a.lines.map { $0.label + $0.value } == b.lines.map { $0.label + $0.value }
+    }
+}
+
+/// The high scores report's rows (ReportHighScoresPanel), in the
+/// table's order.  Java labels years by the standard calendar.
+public func highScoreRows(_ scores: [HighScore]) -> [HighScoreRow] {
+    func year(_ turn: Int) -> String { Messages.message(Turn(turn).label(.standard)) ?? String(turn) }
+    return scores.map { hs in
+        let independent = hs.independenceTurn > 0
+        let headline = StringTemplate.template(independent ? "report.highScores.president"
+                                                           : "report.highScores.governor")
+            .addName("%name%", hs.playerName).addName("%nation%", hs.newLandName ?? "")
+        let nation = independent ? StringTemplate.name(hs.nationName ?? "")
+                                 : StringTemplate.key(Messages.nameKey(hs.nationId))
+        let lines: [(String, String)] = [
+            ("report.highScores.turn",
+             hs.retirementTurn <= 0 ? Messages.message("notApplicable") : year(hs.retirementTurn)),
+            ("report.highScores.score", String(hs.score)),
+            ("report.highScores.difficulty", Messages.message(Messages.nameKey(hs.difficulty))),
+            ("report.highScores.independence",
+             hs.independenceTurn <= 0 ? Messages.message("no") : year(hs.independenceTurn)),
+            ("report.highScores.nation", Messages.message(nation) ?? ""),
+            ("report.highScores.nationType", Messages.message(Messages.nameKey(hs.nationTypeId))),
+            ("report.highScores.units", String(hs.unitCount)),
+            ("report.highScores.colonies", String(hs.colonyCount)),
+        ]
+        return HighScoreRow(score: hs.score, headline: Messages.message(headline) ?? "",
+                            lines: lines.map { (Messages.message($0.0), $0.1) }, date: hs.date)
+    }
+}
