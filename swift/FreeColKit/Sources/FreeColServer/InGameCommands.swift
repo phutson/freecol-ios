@@ -46,6 +46,12 @@ extension InGameController {
         case .endTurn:
             return try endTurn(player)
 
+        case .continuePlaying:
+            return continuePlaying(player)
+
+        case .enterRevengeMode:
+            return try enterRevengeMode(player)
+
         case .newTradeRoute, .updateTradeRoute, .assignTradeRoute, .deleteTradeRoute, .setCurrentStop:
             return try performTradeRoute(command, by: player)
 

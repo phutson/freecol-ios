@@ -81,6 +81,10 @@ struct PlayView: View {
         .sheet(isPresented: Binding(get: { store.routes != nil }, set: { if !$0 { store.closeRoutes() } })) {
             if let routes = store.routes { TradeRoutesView(screen: routes).environment(store) }
         }
+        // The game is won: answered only by its buttons.
+        .sheet(isPresented: Binding(get: { store.victory != nil }, set: { _ in })) {
+            if let victory = store.victory { VictoryView(request: victory, images: images).environment(store) }
+        }
         .fullScreenCover(isPresented: Binding(get: { store.europe != nil }, set: { if !$0 { store.closeEurope() } })) {
             if let europe = store.europe, let snapshot = store.snapshot {
                 EuropeView(europe: europe, snapshot: snapshot, images: images)
@@ -400,7 +404,8 @@ struct Dialogs: ViewModifier {
                 default: break
                 }
             }
-            .alert(requestTitle, isPresented: binding(active && !sheetShown && store.question == nil && !store.requests.isEmpty) {},
+            .alert(requestTitle, isPresented: binding(active && !sheetShown && store.question == nil && !store.requests.isEmpty
+                                                    && store.victory == nil) {},
                    presenting: store.requests.first) { r in
                 switch r {
                 case let .newLandName(_, suggestion, _), let .newRegionName(_, _, _, suggestion, _):
@@ -436,7 +441,12 @@ struct Dialogs: ViewModifier {
                 case .incite:
                     Button("Yes") { store.answer(r, .accept(true)) }
                     Button("No", role: .cancel) { store.answer(r, .accept(false)) }
-                case .nativeTrade, .negotiation:
+                case let .defeated(_, revenge, quit):
+                    if let revenge { Button(revenge) { store.answer(r, .accept(true)) } }
+                    // Java's confirm dialog's other choice; as the cancel
+                    // role, the system adds no Cancel of its own.
+                    Button(quit, role: .cancel) { store.answer(r, .accept(false)) }
+                case .nativeTrade, .negotiation, .victory:
                     // Shown in their own sheets.
                     EmptyView()
                 }
@@ -448,6 +458,9 @@ struct Dialogs: ViewModifier {
                     Text(text)
                 case let .chooseFather(fathers):
                     Text(fathers.map { "\($0.name): \($0.description)" }.joined(separator: "\n\n"))
+                case let .defeated(text, _, _):
+                    // The first line is the title.
+                    Text(text.components(separatedBy: "\n\n").dropFirst().joined(separator: "\n\n"))
                 default:
                     EmptyView()
                 }
@@ -468,7 +481,8 @@ struct Dialogs: ViewModifier {
         case let .emigrate(count, _, _, _)?: count > 1 ? "Choose \(count) emigrants" : "Choose an emigrant"
         case let .nativeDemand(_, _, _, _, title, _, _, _)?, let .loot(_, _, _, _, title)?: title
         case .incite?: "Incite"
-        case .nativeTrade?, .negotiation?, nil: ""
+        case let .defeated(text, _, _)?: text.components(separatedBy: "\n\n").first ?? text
+        case .nativeTrade?, .negotiation?, .victory?, nil: ""
         }
     }
 

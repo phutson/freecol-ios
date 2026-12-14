@@ -113,6 +113,11 @@ final class GameStore {
     func closeRetired() {
         retired = nil
     }
+
+    /// The high scores, as the report shows them.
+    func highScores() async -> [HighScoreRow] {
+        await engine?.highScores() ?? []
+    }
     /// Choosing a goto destination: the tile tapped and the path to it.
     private(set) var choosingGoto = false
     private(set) var gotoTarget: MapPosition?
@@ -128,6 +133,11 @@ final class GameStore {
     /// What the server asks, one at a time, and what the player is
     /// told.
     private(set) var requests: [ServerRequest] = []
+    /// The victory, when it is the request to answer: it has its own
+    /// screen, not an alert.
+    var victory: ServerRequest? {
+        if case .victory = requests.first { requests.first } else { nil }
+    }
     var notices: [String] = []
     /// A trade with natives under way, at its latest step.
     private(set) var trade: NativeTradeScreen?
@@ -274,6 +284,17 @@ final class GameStore {
             guard let engine else { return }
             let r = await engine.respond(request, answer)
             await apply(r)
+            switch (request, answer) {
+            case (.victory, .accept(false)), (.defeated, .accept(false)):
+                // Quit, for a new game (Java's victory and setDead).
+                stopGame()
+                return
+            case (.defeated, .accept(true)):
+                // Revenge: the undead's turn begins.
+                await play(.startTurn)
+            default:
+                break
+            }
             if case let .emigrate(count, fountain, _, _) = request, count > 1 {
                 requests.insert(await engine.emigrationRequest(count: count - 1, fountainOfYouth: fountain), at: 0)
             }

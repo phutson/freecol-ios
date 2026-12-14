@@ -74,6 +74,15 @@ public enum ServerRequest: Sendable, Equatable {
     /// A negotiation with another European: one the player starts, or
     /// a proposal received (NegotiationDialog).
     case negotiation(Negotiation)
+    /// The player has won (gameEndedHandler): the high scores, with
+    /// whether the score earned a place, then the victory dialog.  To
+    /// accept is to play on (Java's Continue Playing); to refuse is to
+    /// quit, leaving the game for a new one, which the interface does.
+    case victory(highScore: Bool, highScoreText: String, text: String, continuePlaying: String, quit: String)
+    /// The player has been defeated (setDead): in a game with one
+    /// human, to accept is to come back as the undead (revenge mode),
+    /// offered only to one not already undead; to refuse is to quit.
+    case defeated(text: String, revenge: String?, quit: String)
 }
 
 /// A founding father offered.

@@ -22,10 +22,10 @@ to settle before work begins.
   all of `freecol-ios` (Swift code, data, docs and the recordings), not a
   copy without history. Fixes can then move between the two with
   `git cherry-pick`, at least while the shared code is still close.
-- **Name:** to be decided. It should not suggest an official FreeCol
-  release, or any other existing game. The README keeps the notice that
-  this is a conversion by Claude Code, not made or endorsed by the FreeCol
-  Team.
+- **Name:** The Founding, in `phutson/the-founding` (private for now),
+  made on 13 December 2026 from all of `freecol-ios`'s history, which is
+  its `upstream` remote. The README keeps the notice that it is built from
+  a conversion by Claude Code, not made or endorsed by the FreeCol Team.
 - **License:** FreeCol is GPL v2 or later, so the new game must be too. It
   keeps FreeCol's copyright notices and credits, and offers its source
   with every build. This rules out the App Store (as it already does for
@@ -199,7 +199,7 @@ stops B, so multiplayer can come later on the same code.
 
 ## Proposed order
 
-1. Create the new repository from `freecol-ios`'s history, with its name,
+1. Done: The Founding's repository, from `freecol-ios`'s history, with its
    README and license notices. The port carries on in `freecol-ios`.
 2. Make the engine portable: Linux, then WebAssembly. A spike first.
 3. The speed work, measured on large maps.
@@ -210,8 +210,6 @@ stops B, so multiplayer can come later on the same code.
 
 ## Decisions to make
 
-- The new repository's name, and whether it starts from all of
-  `freecol-ios`'s history.
 - Whether the web version is single-player in the browser (A) or hosted
   (B), and where it is hosted.
 - How far the new game moves from FreeCol: a FreeCol variant with

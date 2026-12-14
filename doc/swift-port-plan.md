@@ -3046,9 +3046,57 @@ trade at settlements).
   The report is the last of the reports tabs (Java gives it no key).
   The file is `HighScores.xml` in the app's Application Support.
   Retiring was seen in the iPad simulator.
-- **Not done:** Java's victory dialog at the end of a game (the client's
-  gameEnded handler), and so what a win shows.  The turn report with
-  messages in it was not seen, as the turn tried brought none.
+- **Not seen:** the turn report with messages in it, as the turn tried
+  brought none.  (The turn's messages were being lost: see the end of
+  the game, below.)
+
+### Status: the end of the game
+
+- **Victory** (the client's gameEndedHandler, VictoryDialog): when the
+  server says the human player has won, the app shows "You are
+  victorious!" with Java's picture (`image.flavor.Victory`), whether the
+  score earned a place in the high scores, and the table.  Java shows the
+  high scores and then the dialog; here they share one screen.  Continue
+  Playing sends Java's `continue` message, and the server
+  (continuePlaying) turns off the three victory conditions, so the game
+  does not end again; it is refused, silently as in Java, to a player
+  that has not won.  Quit leaves the game for the setup screen, as
+  Java's newGame does.  Without either, the game ends again every turn,
+  as in Java.
+- **Defeat** (setDead, enterRevengeMode): a human player with nothing
+  left is told so and offered Java's revenge mode or Quit.  Revenge
+  (`GameEndCommands.swift`) brings it back as the undead: a ship of the
+  undead off its entry tile with an undead army aboard, at war with
+  everyone it had met, and its turn.  The undead beaten again are only
+  told so, as Java lets them go without asking.
+- **Fixed on the way:** with the human player dead, the computer
+  players' turns never ended.  Here each AI ends its turn inside the
+  last one's, and with no human turn to stop them the nesting overflowed
+  the stack.  Java's AIs answer on their own threads.  The computer
+  players now wait while the human player chooses, as Java's
+  single-player dialog makes the game wait.
+- **Checked** (`GameEndTests`), from Java's code, not a recording: a win
+  with and without a high score, playing on (no second win, no second
+  score), playing on refused without a win, defeat, revenge (the units,
+  the player's type, war with those met, the turn) and a second defeat.
+  Four bugs planted are caught: a victory condition left on after
+  playing on, revenge offered to the undead, no war on those met, and
+  the player not made undead.
+- **Fixed on the way, too: the other players' turns reached the app.**
+  Ending a turn from the map (the play action, which asks about units
+  still waiting) threw away everything the player was sent while the
+  others played: the victory itself, a first meeting with natives, the
+  Continental Congress, and the turn's messages.  Only a turn ended
+  through `endTurn` directly kept them.  `victoryWhenPlayEndsTheTurn`
+  checks it, and the old code fails it.  This is likely why the turn
+  report was seen empty.
+- **Seen in the iPad simulator**, from saves made by a test: the turn's
+  messages and a Sioux meeting after ending the turn, then "You are
+  victorious!" with the picture, "You achieved a new high score!" and
+  the table; Continue Playing closes it and play goes on.  Defeat shows
+  Java's text with Enter Revenge Mode and Quit, and revenge brings the
+  player back with The Flying Dutchman, its turn begun.  Quit itself
+  and the Mac were not tried.
 
 ### Status: sound and music done
 

@@ -66,6 +66,10 @@ public enum PlayerCommand: Equatable, Sendable {
     case emigrateUnit(slot: String?)
     /// End the player's turn.
     case endTurn
+    /// Play on after winning (Java's continue message).
+    case continuePlaying
+    /// Come back from defeat as the undead (enterRevengeMode).
+    case enterRevengeMode
     case equipForRole(unit: String?, role: String?, count: String?)
     /// The answer to meeting natives: peace, and any land they offered.
     case firstContact(player: String?, other: String?, tile: String?, result: String?)
@@ -139,6 +143,8 @@ public enum PlayerCommand: Equatable, Sendable {
             self = .diplomacy(our: a["ourId"], other: a["otherId"],
                               agreement: children.first { $0.tag == "diplomaticTrade" })
         case "endTurn": self = .endTurn
+        case "continue": self = .continuePlaying
+        case "enterRevengeMode": self = .enterRevengeMode
         case "firstContact":
             self = .firstContact(player: a["player"], other: a["other"], tile: a["tile"], result: a["result"])
         case "monarchAction": self = .monarchAction(action: a["action"], result: a["result"])

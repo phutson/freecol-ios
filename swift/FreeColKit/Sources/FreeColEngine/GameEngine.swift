@@ -106,7 +106,11 @@ public actor GameEngine {
             if player === human {
                 shown.deliveries += 1
                 shown.take(update, human)
-            } else if player.isAI {
+            } else if player.isAI && !human.isDead {
+                // While the human player is dead, choosing between
+                // revenge and quitting, the others wait.  Here each AI
+                // ends its turn inside the last one's, so with no human
+                // turn to stop them they would never end.
                 ai.handle(update, for: player)
             }
         }
@@ -376,9 +380,11 @@ public actor GameEngine {
             if ended {
                 // The server is told, the others play, and the player's
                 // new turn begins.
+                // What the player was sent meanwhile comes back in the
+                // turn's result, which takes it from `shown`.
                 let events = shown.events
-                _ = try endTurn()
-                shown.events = events + shown.events
+                let turn = try endTurn()
+                shown.events = events + turn.events
                 if game.currentPlayer === human { play.startTurn() }
             }
             var r = result(nil)
@@ -468,6 +474,10 @@ public actor GameEngine {
             command = nativeTrade(choice)
         case let (.negotiation(n), .agreement(answer, items)):
             command = diplomacy(n, answer, items)
+        case (.victory, .accept(let playOn)):
+            command = playOn ? .continuePlaying : nil
+        case let (.defeated(_, revenge, _), .accept(yes)):
+            command = yes && revenge != nil ? .enterRevengeMode : nil
         default:
             command = nil
         }
@@ -777,6 +787,20 @@ public actor GameEngine {
             return .loot(winnerId: m.winner.id ?? "", loserId: m.loserId,
                          goods: m.goods.map { GoodsAmount(typeId: $0.type?.id ?? "", amount: $0.amount) },
                          spaceLeft: m.winner.spaceLeft, title: Messages.message("captureGoodsDialog.title"))
+        case let m as GameEndedMessage where m.winner === player:
+            return .victory(highScore: m.highScore,
+                            highScoreText: Messages.message(m.highScore ? "highscores.yes" : "highscores.no"),
+                            text: Messages.message("victory.text"),
+                            continuePlaying: Messages.message("victory.continue"), quit: Messages.message("victory.yes"))
+        case let m as SetDeadMessage where m.player === player && player.playerType != .retired:
+            // Java offers revenge to all but the undead, and lets the
+            // undead go without a word; they are told the first line.
+            let text = Messages.message("defeatedSinglePlayer.text")
+            return player.isUndead
+                ? .defeated(text: text.components(separatedBy: "\n\n").first ?? text, revenge: nil,
+                            quit: Messages.message("quit"))
+                : .defeated(text: text, revenge: Messages.message("defeatedSinglePlayer.yes"),
+                            quit: Messages.message("quit"))
         case let m as InciteMessage where m.gold >= 0:
             return .incite(unitId: m.unit.id ?? "", settlementId: m.settlement.id ?? "", enemyId: m.enemy.id ?? "",
                            gold: m.gold,
