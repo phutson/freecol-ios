@@ -43,6 +43,8 @@ struct SetupView: View {
     @State private var advantageId = ""
     @State private var plays: [String: Bool] = [:]
     @State private var values: [String: GameEngine.OptionValue] = [:]
+    /// The custom difficulty level's settings, as changed.
+    @State private var levelValues: [String: GameEngine.OptionValue] = [:]
     /// Settings saved under a name, one being loaded (its choices wait
     /// for the rules and difficulty to load), and one being named.
     @State private var savedSettings = SetupSettings.savedNames
@@ -54,7 +56,7 @@ struct SetupView: View {
 
     static let difficulties = [("model.difficulty.veryEasy", "Very easy"), ("model.difficulty.easy", "Easy"),
                                ("model.difficulty.medium", "Medium"), ("model.difficulty.hard", "Hard"),
-                               ("model.difficulty.veryHard", "Very hard")]
+                               ("model.difficulty.veryHard", "Very hard"), ("model.difficulty.custom", "Custom")]
 
     var body: some View {
         NavigationStack {
@@ -95,6 +97,14 @@ struct SetupView: View {
                 if let setup {
                     Section("Options") {
                         NavigationLink("Other nations") { NationsPage(setup: setup, nationId: nationId, plays: $plays) }
+                        // Java's new game panel: "Edit difficulty" for the
+                        // custom level, "Show difficulty" for the others.
+                        if let level = setup.difficulty {
+                            let editable = setup.levels.first { $0.id == difficulty }?.isEditable ?? false
+                            NavigationLink(editable ? "Edit difficulty" : "Show difficulty") {
+                                OptionsPage(group: level, values: $levelValues)
+                            }
+                        }
                         ForEach(setup.groups) { group in
                             NavigationLink(group.name) { OptionsPage(group: group, values: $values) }
                         }
@@ -142,12 +152,14 @@ struct SetupView: View {
                 advantageId = s.advantageId
                 plays = s.plays
                 values = s.optionValues
+                levelValues = s.levelValues ?? [:]
             } else {
                 let first = setup?.nations.first { $0.isPlayable && $0.playsByDefault }
                 nationId = first?.id ?? ""
                 advantageId = first?.nationTypeId ?? ""
                 plays = [:]
                 values = [:]
+                levelValues = [:]
             }
         }
         .onChange(of: nationId) { _, id in
@@ -165,7 +177,7 @@ struct SetupView: View {
             Button("Save") { saveSettings() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The rules, difficulty, nation, advantage, other nations and options.")
+            Text("The rules, difficulty (with a custom level's settings), nation, advantage, other nations and options.")
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
             do {
@@ -182,7 +194,7 @@ struct SetupView: View {
 
     private var currentSettings: SetupSettings {
         SetupSettings(rules: rules, difficulty: difficulty, nationId: nationId, advantageId: advantageId,
-                      plays: plays, optionValues: values)
+                      plays: plays, optionValues: values, levelValues: levelValues)
     }
 
     private func saveSettings() {
@@ -201,6 +213,7 @@ struct SetupView: View {
             advantageId = s.advantageId
             plays = s.plays
             values = s.optionValues
+            levelValues = s.levelValues ?? [:]
         } else {
             loading = s
             rules = s.rules
@@ -221,7 +234,8 @@ struct SetupView: View {
             states[n.id] = on ? (n.isPlayable ? .available : .aiOnly) : .notAvailable
         }
         let choices = NewGameChoices(nationId: nationId, nationTypeId: advantageId, nationStates: states)
-        await store.newGame(playerName: name, rules: rules, difficulty: difficulty, options: values, choices: choices)
+        await store.newGame(playerName: name, rules: rules, difficulty: difficulty, options: values,
+                            levelOptions: levelValues, choices: choices)
     }
 }
 
@@ -327,6 +341,18 @@ struct OptionRow: View {
             Picker(option.name, selection: Binding(get: { integer }, set: { set(.integer($0)) })) {
                 ForEach(items, id: \.value) { Text($0.label).tag($0.value) }
             }
+        case .choice(let items):
+            Picker(option.name, selection: Binding(get: {
+                if case .string(let s) = value { s } else { "" }
+            }, set: { set(.string($0)) })) {
+                ForEach(items) { Text($0.name).tag($0.id) }
+            }
+        case .units(let list):
+            NavigationLink {
+                UnitListPage(option: option, list: list, values: $values)
+            } label: {
+                LabeledContent(option.name, value: UnitListPage.summary(units, list))
+            }
         case .integer(let minimum, let maximum):
             LabeledContent(option.name) {
                 HStack {
@@ -348,8 +374,145 @@ struct OptionRow: View {
         if case .integer(let i) = value { i } else { 0 }
     }
 
+    private var units: [GameEngine.UnitEntry] {
+        if case .units(let u) = value { u } else { [] }
+    }
+
     private func set(_ v: GameEngine.OptionValue) {
         values[option.id] = v == option.value ? nil : v
+    }
+}
+
+/// A unit list's members, as Java's ListOptionUI shows them: each a
+/// number of units of a type in a role, which may be changed, removed or
+/// moved, and members added from the list's template.
+struct UnitListPage: View {
+    let option: NewGameSetup.Option
+    let list: NewGameSetup.UnitList
+    @Binding var values: [String: GameEngine.OptionValue]
+
+    private var members: [GameEngine.UnitEntry] {
+        if case .units(let u) = values[option.id] ?? option.value { u } else { [] }
+    }
+
+    private func set(_ members: [GameEngine.UnitEntry]) {
+        let v = GameEngine.OptionValue.units(members)
+        values[option.id] = v == option.value ? nil : v
+    }
+
+    /// "60 King's regulars (Infantry), 30 Artillery", or "None".
+    static func summary(_ members: [GameEngine.UnitEntry], _ list: NewGameSetup.UnitList) -> String {
+        members.isEmpty ? "None" : members.map { label($0, list) }.joined(separator: ", ")
+    }
+
+    static func label(_ e: GameEngine.UnitEntry, _ list: NewGameSetup.UnitList) -> String {
+        let type = list.name(e.unitTypeId)
+        return e.roleId == "model.role.default" ? "\(e.number) \(type)" : "\(e.number) \(type) (\(list.name(e.roleId)))"
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(Array(members.enumerated()), id: \.offset) { index, member in
+                    if let choices = list.choices(member) {
+                        UnitMemberRow(member: member, choices: choices, list: list, editable: option.isEditable) { changed in
+                            var all = members
+                            all[index] = changed
+                            set(all)
+                        }
+                    }
+                }
+                .onDelete { offsets in
+                    var all = members
+                    all.remove(atOffsets: offsets)
+                    set(all)
+                }
+                .onMove { from, to in
+                    var all = members
+                    all.move(fromOffsets: from, toOffset: to)
+                    set(all)
+                }
+                .deleteDisabled(!option.isEditable)
+                .moveDisabled(!option.isEditable)
+            } footer: {
+                if !option.description.isEmpty { Text(option.description) }
+            }
+            if option.isEditable, let new = list.newMember {
+                Button("Add units") { set(members + [new]) }
+            }
+        }
+        .navigationTitle(option.name)
+        .toolbar {
+            if option.isEditable && !members.isEmpty { EditButton() }
+        }
+    }
+}
+
+/// One member of a unit list: how many, of which type, in which role.
+/// A type or role with one choice is fixed, as in Java.
+struct UnitMemberRow: View {
+    let member: GameEngine.UnitEntry
+    let choices: NewGameSetup.UnitChoices
+    let list: NewGameSetup.UnitList
+    let editable: Bool
+    let change: (GameEngine.UnitEntry) -> Void
+
+    /// The roles the type may take, and the member's own if not one.
+    private var roles: [NewGameSetup.Choice] {
+        let roles = choices.roles[member.unitTypeId] ?? []
+        if roles.contains(where: { $0.id == member.roleId }) { return roles }
+        return [NewGameSetup.Choice(id: member.roleId, name: list.name(member.roleId))] + roles
+    }
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            if choices.unitTypes.count > 1 && editable {
+                Picker("Unit", selection: Binding(get: { member.unitTypeId }, set: { type in
+                    var m = member
+                    m.unitTypeId = type
+                    // As Java's role box: the new type's roles, keeping
+                    // the role if it may still take it.
+                    let roles = choices.roles[type] ?? []
+                    if !roles.contains(where: { $0.id == m.roleId }) { m.roleId = roles.first?.id ?? m.roleId }
+                    change(m)
+                })) {
+                    ForEach(choices.unitTypes) { Text($0.name).tag($0.id) }
+                }
+            } else {
+                LabeledContent("Unit", value: list.name(member.unitTypeId))
+            }
+            if roles.count > 1 && editable {
+                Picker("Role", selection: Binding(get: { member.roleId }, set: { role in
+                    var m = member
+                    m.roleId = role
+                    change(m)
+                })) {
+                    ForEach(roles) { Text($0.name).tag($0.id) }
+                }
+            } else if member.roleId != "model.role.default" {
+                LabeledContent("Role", value: list.name(member.roleId))
+            }
+            LabeledContent("Number") {
+                HStack {
+                    TextField("Number", value: Binding(get: { member.number }, set: { n in
+                        var m = member
+                        m.number = min(max(n, choices.minimum), choices.maximum)
+                        change(m)
+                    }), format: .number.grouping(.never))
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 70)
+                    .labelsHidden()
+                    Stepper("Number", value: Binding(get: { member.number }, set: { n in
+                        var m = member
+                        m.number = n
+                        change(m)
+                    }), in: choices.minimum...max(choices.minimum, choices.maximum))
+                    .labelsHidden()
+                }
+            }
+            .disabled(!editable || choices.maximum <= choices.minimum)
+        }
+        .padding(.vertical, 2)
     }
 }
 
@@ -363,27 +526,36 @@ struct SetupSettings: Codable, Equatable {
     var plays: [String: Bool]
     var integers: [String: Int]
     var booleans: [String: Bool]
+    /// Options of other kinds (choices and unit lists); missing in
+    /// settings saved before there were any.
+    var others: [String: GameEngine.OptionValue]?
+    /// The custom difficulty level's settings.
+    var levelValues: [String: GameEngine.OptionValue]?
 
     init(rules: String, difficulty: String, nationId: String, advantageId: String, plays: [String: Bool],
-         optionValues: [String: GameEngine.OptionValue]) {
+         optionValues: [String: GameEngine.OptionValue], levelValues: [String: GameEngine.OptionValue]) {
         self.rules = rules
         self.difficulty = difficulty
         self.nationId = nationId
         self.advantageId = advantageId
         self.plays = plays
-        var integers: [String: Int] = [:], booleans: [String: Bool] = [:]
+        var integers: [String: Int] = [:], booleans: [String: Bool] = [:], others: [String: GameEngine.OptionValue] = [:]
         for (id, value) in optionValues {
             switch value {
             case .integer(let i): integers[id] = i
             case .boolean(let b): booleans[id] = b
+            default: others[id] = value
             }
         }
         self.integers = integers
         self.booleans = booleans
+        self.others = others.isEmpty ? nil : others
+        self.levelValues = levelValues.isEmpty ? nil : levelValues
     }
 
     var optionValues: [String: GameEngine.OptionValue] {
         integers.mapValues { .integer($0) }.merging(booleans.mapValues { .boolean($0) }) { a, _ in a }
+            .merging(others ?? [:]) { a, _ in a }
     }
 
     static var folder: URL {

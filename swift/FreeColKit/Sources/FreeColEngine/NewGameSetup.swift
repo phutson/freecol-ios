@@ -49,6 +49,62 @@ public struct NewGameSetup: Sendable {
         case boolean
         case integer(minimum: Int, maximum: Int)
         case select([SelectItem])
+        /// One of a string option's choices.
+        case choice([Choice])
+        /// A list of units (UnitListOption).
+        case units(UnitList)
+    }
+
+    /// Something to choose, by id, with its name.
+    public struct Choice: Sendable, Equatable, Hashable, Identifiable {
+        public let id: String
+        public let name: String
+
+        public init(id: String, name: String) {
+            self.id = id
+            self.name = name
+        }
+    }
+
+    /// What a member of a unit list may be, as Java's
+    /// AbstractUnitOptionUI offers it: the unit types, for each the roles
+    /// it may take, and the numbers.  A type or role with one choice is
+    /// fixed.
+    public struct UnitChoices: Sendable, Equatable {
+        public let unitTypes: [Choice]
+        public let roles: [String: [Choice]]
+        public let minimum: Int
+        public let maximum: Int
+    }
+
+    /// A unit list's choices: for each member already listed, by its
+    /// option id, and for a member added (the template), if any can be.
+    public struct UnitList: Sendable, Equatable {
+        public let template: UnitChoices?
+        public let templateId: String?
+        public let members: [String: UnitChoices]
+        /// A member as added, before it is changed: the template's units.
+        public let newMember: GameEngine.UnitEntry?
+        /// The names of the unit types and roles listed or on offer.
+        public let names: [String: String]
+
+        /// The choices for a member.
+        public func choices(_ entry: GameEngine.UnitEntry) -> UnitChoices? {
+            entry.optionId == templateId ? template : members[entry.optionId]
+        }
+
+        /// The name of a unit type or role.
+        public func name(_ id: String) -> String {
+            names[id] ?? id
+        }
+    }
+
+    /// A difficulty level on offer.
+    public struct Level: Sendable, Equatable, Identifiable {
+        public let id: String
+        public let name: String
+        /// Whether its settings may be changed (Java's custom level).
+        public let isEditable: Bool
     }
 
     public struct SelectItem: Sendable, Equatable {
@@ -77,6 +133,11 @@ public struct NewGameSetup: Sendable {
     public let advantages: [Advantage]
     /// The map generator options, then the game options.
     public let groups: [Group]
+    /// The difficulty levels, in order.
+    public let levels: [Level]
+    /// The chosen difficulty level's settings, as Java's difficulty
+    /// dialog shows them: editable only for an editable level.
+    public let difficulty: Group?
 
     /// The choices for a rule set and difficulty, with the spec's own
     /// values.
@@ -96,13 +157,17 @@ public struct NewGameSetup: Sendable {
                 t.id.map { Advantage(id: $0, name: Messages.name(t)) }
             }
             let groups = [spec.mapGeneratorOptions, spec.gameOptions].compactMap { $0.flatMap { group($0) } }
-            return NewGameSetup(nations: nations, advantages: advantages, groups: groups)
+            let levels = spec.difficultyLevels.compactMap { l in
+                l.id.map { Level(id: $0, name: Messages.name($0), isEditable: l.isEditable) }
+            }
+            let level = spec.difficultyOptionGroup(difficulty)
+            return NewGameSetup(nations: nations, advantages: advantages, groups: groups, levels: levels,
+                                difficulty: level.flatMap { group($0) })
         }
     }
 
     /// A group as the option dialogs show it, without the options they
-    /// can not edit here (files, text, unit lists), or nil if nothing is
-    /// left.
+    /// can not edit here (files, text), or nil if nothing is left.
     private static func group(_ g: OptionGroup, editable: Bool = true) -> Group? {
         guard g.isVisible, let id = g.id else { return nil }
         let editable = editable && g.isEditable
@@ -136,12 +201,72 @@ public struct NewGameSetup: Sendable {
         case let i as IntegerOption:
             kind = .integer(minimum: i.minimumValue, maximum: i.maximumValue)
             value = .integer(i.value)
+        case let s as StringOption:
+            // Java's combo box shows a value that is not a choice too.
+            var ids = s.choices.compactMap { $0 }
+            guard !ids.isEmpty else { return nil }
+            if let v = s.value, !ids.contains(v) { ids.append(v) }
+            kind = .choice(ids.map { Choice(id: $0, name: Messages.bestNameAndDescription($0).name) })
+            value = .string(s.value ?? "")
+        case let l as UnitListOption:
+            let members = l.value.compactMap { $0 as? AbstractUnitOption }
+            var choices: [String: UnitChoices] = [:]
+            for m in members {
+                if let id = m.id, let c = unitChoices(m) { choices[id] = c }
+            }
+            let template = l.template as? AbstractUnitOption
+            let entries = members.compactMap(entry) + [template.flatMap(entry)].compactMap { $0 }
+            var names: [String: String] = [:]
+            for e in entries {
+                names[e.unitTypeId] = Messages.name(e.unitTypeId)
+                names[e.roleId] = Messages.name(e.roleId)
+            }
+            for c in Array(choices.values) + [template.flatMap(unitChoices)].compactMap({ $0 }) {
+                for t in c.unitTypes { names[t.id] = t.name }
+                for r in c.roles.values.joined() { names[r.id] = r.name }
+            }
+            kind = .units(UnitList(template: template.flatMap(unitChoices), templateId: template?.id,
+                                   members: choices, newMember: template.flatMap(entry), names: names))
+            value = .units(members.compactMap(entry))
         default:
             return nil
         }
         let description = Messages.shortDescription(id)
         return Option(id: id, name: Messages.name(id), description: description == Messages.shortDescriptionKey(id) ? "" : description,
                       kind: kind, value: value, isEditable: editable)
+    }
+
+    /// A member of a unit list as an entry.
+    static func entry(_ o: AbstractUnitOption) -> GameEngine.UnitEntry? {
+        guard let id = o.id, let v = o.value, let type = v.id else { return nil }
+        return GameEngine.UnitEntry(optionId: id, unitTypeId: type, roleId: v.roleId ?? Specification.defaultRoleId,
+                                    number: v.number)
+    }
+
+    /// What a member of a unit list may be: the unit type's choices,
+    /// and for each type the role choices it may take (all of them for a
+    /// type that can be equipped, else the default role), as Java's
+    /// AbstractUnitOptionUI offers them once a type is chosen.
+    static func unitChoices(_ o: AbstractUnitOption) -> UnitChoices? {
+        guard let spec = o.specification, let typeOption = o.unitTypeOption, let number = o.numberOption else {
+            return nil
+        }
+        let types = typeOption.choices.compactMap { $0 }
+        var roles: [String: [Choice]] = [:]
+        for t in types {
+            guard let tid = t.id else { continue }
+            var ids: [String]
+            if t.hasAbility(Ability.canBeEquipped) {
+                ids = (o.roleOption?.choices ?? []).compactMap { $0 }.filter { r in
+                    spec.getRole(r)?.isAvailableTo([t, o.nationType]) ?? false
+                }
+            } else {
+                ids = [Specification.defaultRoleId]
+            }
+            roles[tid] = ids.map { Choice(id: $0, name: Messages.name($0)) }
+        }
+        return UnitChoices(unitTypes: types.compactMap { t in t.id.map { Choice(id: $0, name: Messages.name(t)) } },
+                           roles: roles, minimum: number.minimumValue, maximum: number.maximumValue)
     }
 
     /// A choice's label: its message, as Java shows it, or failing that
@@ -153,5 +278,38 @@ public struct NewGameSetup: Sendable {
         if name != Messages.nameKey(key) { return name }
         let word = key.split(separator: ".").last.map(String.init) ?? key
         return word.prefix(1).uppercased() + word.dropFirst()
+    }
+}
+
+extension Specification {
+
+    /// Set an option to a value chosen before a game: a number, a check,
+    /// a choice, or the units of a unit list.  A unit list's members are
+    /// copies of the members they name or of its template, as Java's
+    /// ListOptionUI makes them.
+    public func setOption(_ id: String, _ value: GameEngine.OptionValue) {
+        switch value {
+        case .integer(let i): setInteger(id, i)
+        case .boolean(let b): setBoolean(id, b)
+        case .string(let s): option(id, as: StringOption.self)?.setValue(s)
+        case .units(let entries):
+            guard let list = option(id, as: UnitListOption.self) else { return }
+            var listed = list.value
+            var members: [AbstractOption] = []
+            for e in entries {
+                let source: AbstractOption?
+                if let i = listed.firstIndex(where: { $0.id == e.optionId }) {
+                    source = listed.remove(at: i)
+                } else if e.optionId == list.template?.id {
+                    source = list.template
+                } else {
+                    source = nil
+                }
+                guard let copy = source?.cloneOption() as? AbstractUnitOption else { continue }
+                copy.setValue(AbstractUnit(id: e.unitTypeId, roleId: e.roleId, number: e.number))
+                members.append(copy)
+            }
+            list.setValue(members)
+        }
     }
 }

@@ -70,9 +70,10 @@ struct MapGenTests {
     /// and prices.
     @Test func newGames() throws {
         let games = try Self.recorded("newgames", "games")
-        #expect(games.count == 4)
+        #expect(games.count == 5)
         try Messages.$scopedBundle.withValue(ColonyTurnTests.english) {
-            for expected in games {
+            // The custom difficulty's game is NewGameSetupTests'.
+            for expected in games where expected["difficulty"] == nil {
                 let name = expected["name"]?.stringValue ?? "?"
                 let spec = try Self.specification(expected)
                 let random = JavaRandom(seed: try #require(expected["seed"]?.intValue))

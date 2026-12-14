@@ -23,6 +23,7 @@ import FreeColCore
 import FreeColIO
 import FreeColServer
 import FreeColTestSupport
+import FreeColXML
 import Testing
 
 /// What a player may choose before a new game, and a game started with
@@ -98,5 +99,131 @@ import Testing
             return ChangeSet()
         }
         #expect(checked)
+    }
+
+    /// The difficulty levels, and the chosen one's settings: editable
+    /// only for the custom level, with every kind of setting named.
+    @Test func difficultyLevels() throws {
+        let medium = try NewGameSetup.load(Self.data, rules: "freecol", difficulty: "model.difficulty.medium",
+                                           messages: GameEngineTests.english)
+        #expect(medium.levels.map(\.id) == ["model.difficulty.veryEasy", "model.difficulty.easy",
+                                             "model.difficulty.medium", "model.difficulty.hard",
+                                             "model.difficulty.veryHard", "model.difficulty.custom"])
+        #expect(medium.levels.map(\.isEditable) == [false, false, false, false, false, true])
+        #expect(medium.levels.last?.name == "Custom")
+        let shown = try #require(medium.difficulty)
+        #expect(Self.options(shown).allSatisfy { !$0.isEditable })
+        let custom = try NewGameSetup.load(Self.data, rules: "freecol", difficulty: "model.difficulty.custom",
+                                           messages: GameEngineTests.english)
+        let group = try #require(custom.difficulty)
+        #expect(group.groups.map(\.id) == ["model.difficulty.immigration", "model.difficulty.natives",
+                                            "model.difficulty.monarch", "model.difficulty.government",
+                                            "model.difficulty.other", "model.difficulty.cheat"])
+        let options = Self.options(group)
+        let uneditable = options.filter { !$0.isEditable }.map(\.id)
+        #expect(uneditable.isEmpty)
+        var unnamed: [String] = []
+        for o in options {
+            if o.name.hasSuffix(".name") || o.name.hasPrefix("model.") { unnamed.append(o.id) }
+            if case .choice(let items) = o.kind, items.contains(where: { $0.name.hasPrefix("model.") }) {
+                unnamed.append(o.id + " choices")
+            }
+            if case .units(let list) = o.kind {
+                if list.names.values.contains(where: { $0.hasPrefix("model.") }) { unnamed.append(o.id + " names") }
+                for c in [list.template].compactMap({ $0 }) + Array(list.members.values) {
+                    if c.unitTypes.contains(where: { $0.name.hasPrefix("model.") })
+                        || c.roles.values.joined().contains(where: { $0.name.hasPrefix("model.") }) {
+                        unnamed.append(o.id + " units")
+                    }
+                }
+            }
+        }
+        #expect(unnamed.isEmpty, Comment(rawValue: unnamed.joined(separator: ", ")))
+        // The REF: four members, each of a fixed type and role, and a
+        // template for more, of three types.
+        let ref = try #require(options.first { $0.id == "model.option.refSize" })
+        guard case .units(let list) = ref.kind, case .units(let members) = ref.value else {
+            Issue.record("the REF is not a unit list")
+            return
+        }
+        #expect(members.map(\.optionId) == ["model.option.refSize.soldiers", "model.option.refSize.dragoons",
+                                             "model.option.refSize.artillery", "model.option.refSize.menOfWar"])
+        #expect(members.map(\.number) == [60, 30, 30, 20])
+        #expect(list.members["model.option.refSize.soldiers"]?.unitTypes.count == 1)
+        #expect(list.template?.unitTypes.map(\.id) == ["model.unit.kingsRegular", "model.unit.artillery",
+                                                        "model.unit.manOWar"])
+        #expect(list.template?.roles["model.unit.artillery"]?.map(\.id) == ["model.role.default"])
+        #expect(list.template.map { $0.minimum...$0.maximum } == 1...999)
+        // The roles each type may take: a veteran any of the
+        // mercenaries' roles, artillery and ships none but the default;
+        // a colonist neither of the REF's own.
+        let mercenaries = try #require(options.first { $0.id == "model.option.mercenaryForce" })
+        guard case .units(let hired) = mercenaries.kind, let template = hired.template else {
+            Issue.record("the mercenaries are not a unit list")
+            return
+        }
+        #expect(template.roles.mapValues { $0.map(\.id) } == [
+            "model.unit.veteranSoldier": ["model.role.default", "model.role.soldier", "model.role.dragoon"],
+            "model.unit.artillery": ["model.role.default"], "model.unit.manOWar": ["model.role.default"]])
+        let immigrants = try #require(options.first { $0.id == "model.option.immigrants" })
+        if case .units(let list) = immigrants.kind, let template = list.template {
+            #expect(template.unitTypes.count > 10)
+            let roles = try #require(template.roles["model.unit.freeColonist"]).map(\.id)
+            #expect(roles.contains("model.role.pioneer") && !roles.contains("model.role.infantry"))
+        } else {
+            Issue.record("the immigrants are not a unit list")
+        }
+        let land = try #require(options.first { $0.id == "model.option.buildOnNativeLand" })
+        if case .choice(let items) = land.kind { #expect(items.count == 4) } else { Issue.record("not a choice") }
+    }
+
+    /// A game started on the custom difficulty level, changed as Java's
+    /// difficulty dialog allows (numbers, a check, choices and unit
+    /// lists), as Java's MapGenOracle starts it: the game, the
+    /// generator's state after it, and the level's settings written.
+    @Test func customDifficultyAsJava() async throws {
+        let java: JSONValue
+        if let dir = ProcessInfo.processInfo.environment["FREECOL_MAPGEN"] {
+            java = try JSONValue.parse(try Data(contentsOf: URL(fileURLWithPath: dir)
+                .appendingPathComponent("newgames.json")))
+        } else {
+            let archive = try ZipArchive(contentsOf: PlayerViewTests.oracle.appendingPathComponent("mapgen.zip"))
+            java = try JSONValue.parse(try #require(try archive.contents(of: "newgames.json")))
+        }
+        let expected = try #require(java["games"]?.arrayValue?.first { $0["name"]?.stringValue == "custom" })
+        let difficulty = try #require(expected["difficulty"]?.stringValue)
+        var values: [String: GameEngine.OptionValue] = [:]
+        for (id, v) in expected["difficultyOptions"]?.objectValue ?? [:] {
+            switch v {
+            case .bool(let b): values[id] = .boolean(b)
+            case .string(let s): values[id] = .string(s)
+            case .array(let members):
+                values[id] = .units(try members.map { m in
+                    GameEngine.UnitEntry(optionId: try #require(m["optionId"]?.stringValue),
+                                         unitTypeId: try #require(m["unitType"]?.stringValue),
+                                         roleId: try #require(m["role"]?.stringValue),
+                                         number: Int(try #require(m["number"]?.intValue)))
+                })
+            default: values[id] = .integer(Int(try #require(v.intValue)))
+            }
+        }
+        #expect(values.count == 7)
+        let engine = try GameEngine(newGame: Self.data, difficulty: difficulty, difficultyOptions: values,
+                                    seed: try #require(expected["seed"]?.intValue), playerName: "Player",
+                                    messages: GameEngineTests.english)
+        var diffs: [String] = []
+        _ = try await engine.serverActs { game, _, _, random in
+            var tree = try XmlTree.parse(game.serialize(.toSave()))
+            XmlTree.removeChild(&tree, Specification.tag)
+            XmlTree.maskAttribute(&tree, "UUID", "MASKED")
+            diffs += XmlTree.differences(tree, expected["save"] ?? .null, "save", limit: 30)
+            if random.serializedState != expected["random"]?.stringValue { diffs.append("random differs") }
+            let level = try #require(game.specification?.difficultyOptionGroup(difficulty))
+            let xw = FreeColXMLWriter(scope: .toSave())
+            level.toXML(xw)
+            diffs += XmlTree.differences(try XmlTree.parse(xw.xml), expected["level"] ?? .null, "level", limit: 30)
+            return ChangeSet()
+        }
+        #expect(diffs.isEmpty, Comment(rawValue: diffs.prefix(30).joined(separator: "\n")))
     }
 }

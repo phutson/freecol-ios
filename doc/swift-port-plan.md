@@ -3144,6 +3144,57 @@ trade at settlements).
 - **Seen in the iPad simulator:** Tetonwan's panel and its tile's, from
   the tile menu, with Java's text.
 
+### Status: custom difficulty
+
+- **What Java offers:** a sixth difficulty level, "Custom", whose
+  settings can be changed before a game (NewPanel's "Edit difficulty",
+  DifficultyDialog); the other five can only be shown ("Show
+  difficulty").
+- **Now in the setup screen:** Custom is among the levels, and the
+  Options section has "Edit difficulty" or "Show difficulty".  It opens
+  the level's six groups (immigration, natives, monarch, government,
+  other, AI cheating) with every kind of setting Java shows:
+  - numbers, checks, ranges and percentages, as the game options are;
+  - choices from a list (string options), such as building on native
+    land;
+  - unit lists (ListOptionUI): the REF, the intervention force, the
+    mercenaries, the war support force and the immigrants.  Each member
+    is a number of units of a type in a role; it can be changed, removed
+    or moved, and members added from the list's template.  A type or
+    role with one choice is fixed, as in Java, and the roles offered are
+    those the type may take.
+- **How a game gets them:** the settings go to `GameEngine(newGame:)`
+  as `difficultyOptions`, used only if the level may be edited.  A unit
+  list's members are copies of those they came from or of the template,
+  as Java's ListOptionUI makes them (`Specification.setOption`).
+- **Saved settings:** "Save these settings" keeps the custom level's
+  settings with the rest.  Java keeps them only until it quits, unless
+  saved to a file.
+- **A Java quirk kept:** each European player's monarch adds a member
+  of the REF list that repeats a type and role into the list's own
+  units, so with 5 artillery added after the 30, the four kings get 35,
+  40, 45 and 50.  Swift's does the same.
+- **Checked against Java:** MapGenOracle records a fifth new game, on
+  the custom level, with a number, a check, a choice, a range, a
+  percentage, the immigrants (two added) and the REF (reordered, men of
+  war removed, artillery added) changed.  `NewGameSetupTests` starts the
+  same game through the engine and compares the saved game, the
+  generator's state after it, and the level's settings as written:
+  they match.  `difficultyLevels` checks the levels, what may be edited,
+  the unit lists' choices, and that everything is named.
+- **Planted bugs:** four of seven were caught (choices ignored, members
+  added from the template ignored, members not copied, the settings not
+  applied).  Three can not show:
+  - reusing a member already taken for a second one with its id (ids in
+    a list are unique);
+  - offering every role, not just those a type may take, and the same
+    for types that can not be equipped: with these rules every role
+    offered is one the type may take.
+- **Seen in the iPad simulator:** Custom chosen, Edit difficulty
+  opened, the REF's infantry raised to 61, the men of war removed and 1
+  artillery added; the game's military report then showed 61 infantry,
+  30 cavalry and 31 artillery.
+
 ### Status: sound and music done
 
 - **Files:** iOS can not play Ogg Vorbis, so `swift/scripts/convert-audio.sh`
@@ -3314,8 +3365,9 @@ as it can with the iOS app.
       15 to 75 (NewGameSetupTests).
     - **Java's own game:** it is built from `src`, as the reference
       script builds it, so it gets the same fix.
-  - **Not offered:** editing a difficulty level's own settings, which
-    Java allows for a custom difficulty.
+  - **Difficulty settings:** a difficulty level's own settings, shown
+    for every level and edited for the custom one, as Java's difficulty
+    dialog does; see "Status: custom difficulty" below.
 - **Crash fixed, colony panel and Europe:** opening either crashed the
   Mac app, for example after founding a colony.  In both full-screen
   covers the store was given to the screen but not to the question

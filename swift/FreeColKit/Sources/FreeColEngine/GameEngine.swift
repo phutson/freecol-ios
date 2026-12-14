@@ -37,10 +37,31 @@ import FreeColXML
 /// changes one player may see out.
 public actor GameEngine {
 
-    /// A setting for the map generator or game options.
-    public enum OptionValue: Sendable, Equatable {
+    /// A setting for the map generator, game or difficulty options.
+    public enum OptionValue: Sendable, Equatable, Hashable, Codable {
         case integer(Int)
         case boolean(Bool)
+        /// One of a string option's choices.
+        case string(String)
+        /// The units of a unit list, in order.
+        case units([UnitEntry])
+    }
+
+    /// A member of a unit list (an AbstractUnitOption): a number of
+    /// units of a type in a role.  It names the option it was copied
+    /// from, a member already in the list or the list's template.
+    public struct UnitEntry: Sendable, Equatable, Hashable, Codable {
+        public var optionId: String
+        public var unitTypeId: String
+        public var roleId: String
+        public var number: Int
+
+        public init(optionId: String, unitTypeId: String, roleId: String, number: Int) {
+            self.optionId = optionId
+            self.unitTypeId = unitTypeId
+            self.roleId = roleId
+            self.number = number
+        }
     }
 
     public enum EngineError: Error, CustomStringConvertible {
@@ -142,6 +163,8 @@ public actor GameEngine {
     ///   - rules: The rule set ("freecol" or "classic").
     ///   - difficulty: The difficulty level.
     ///   - options: Map generator and game option settings, by id.
+    ///   - difficultyOptions: The difficulty level's settings, by id,
+    ///     used only if the level may be edited (Java's custom level).
     ///   - choices: The player's nation, its advantage, and which other
     ///     nations play.
     ///   - seed: The random seed; a random one if nil.
@@ -149,16 +172,14 @@ public actor GameEngine {
     ///   - messages: The translated strings to use.
     public init(newGame data: FreeColDataDirectory, rules: String = "freecol",
                 difficulty: String = "model.difficulty.medium", options: [String: OptionValue] = [:],
-                choices: NewGameChoices = NewGameChoices(),
+                difficultyOptions: [String: OptionValue] = [:], choices: NewGameChoices = NewGameChoices(),
                 seed: Int64? = nil, playerName: String, messages: MessageBundle) throws {
         let random = JavaRandom(seed: seed ?? Int64.random(in: Int64.min...Int64.max))
         let game = try Messages.$scopedBundle.withValue(messages) { () throws -> ServerGame in
             let spec = try data.loadSpecification(rules, difficulty: difficulty)
-            for (id, value) in options {
-                switch value {
-                case .integer(let i): spec.setInteger(id, i)
-                case .boolean(let b): spec.setBoolean(id, b)
-                }
+            for (id, value) in options { spec.setOption(id, value) }
+            if spec.difficultyOptionGroup(difficulty)?.isEditable == true {
+                for (id, value) in difficultyOptions { spec.setOption(id, value) }
             }
             return ServerGame.startNewGame(spec, random, playerName: playerName, choices: choices)
         }

@@ -184,11 +184,14 @@ final class GameStore {
 
     /// Start a new game, as the setup screen asks.
     func newGame(playerName: String, rules: String, difficulty: String,
-                 options: [String: GameEngine.OptionValue] = [:], choices: NewGameChoices = NewGameChoices()) async {
+                 options: [String: GameEngine.OptionValue] = [:],
+                 levelOptions: [String: GameEngine.OptionValue] = [:],
+                 choices: NewGameChoices = NewGameChoices()) async {
         await start {
             let data = FreeColDataDirectory(url: $0)
             return try GameEngine(newGame: data, rules: rules, difficulty: difficulty, options: options,
-                                  choices: choices, playerName: playerName, messages: $1)
+                                  difficultyOptions: levelOptions, choices: choices, playerName: playerName,
+                                  messages: $1)
         }
     }
 

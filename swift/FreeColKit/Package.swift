@@ -136,7 +136,7 @@ let package = Package(
                     dependencies: ["FreeColUtil", "FreeColCore", "FreeColIO", "FreeColServer",
                                    "FreeColEngine", "FreeColResources", "FreeColMap", "FreeColTestSupport"]),
         .testTarget(name: "FreeColEngineTests",
-                    dependencies: ["FreeColUtil", "FreeColCore", "FreeColIO", "FreeColServer",
+                    dependencies: ["FreeColUtil", "FreeColXML", "FreeColCore", "FreeColIO", "FreeColServer",
                                    "FreeColEngine", "FreeColTestSupport"]),
         // The Java model tests (test/src/net/sf/freecol/common/model),
         // ported one file to one file.
