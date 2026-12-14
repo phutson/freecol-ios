@@ -38,6 +38,25 @@ import FreeColXML
 /// - copyIn and checkIntegrity.
 public final class Tile: UnitLocation, GameObjectReadable, Ownable {
 
+    public override func checkIntegrity(_ fix: Bool, _ log: IntegrityLog) -> Integrity {
+        var result = super.checkIntegrity(fix, log)
+        if let settlement { result = result.combine(settlement.checkIntegrity(fix, log)) }
+        if let tileItemContainer { result = result.combine(tileItemContainer.checkIntegrity(fix, log)) }
+        if type == nil {
+            log.add("Tile has no type: \(id ?? "null")")
+            result = .fail // Fundamentally unfixable
+        } else if isLand && moveToEurope == true {
+            log.add("Tile is land but has move-to-Europe: \(id ?? "null")")
+            if fix {
+                moveToEurope = false
+                result = result.fixed()
+            } else {
+                result = .fail
+            }
+        }
+        return result
+    }
+
     public static let tag = "tile"
 
     /// Items drawn above everything else, then forests, resources and

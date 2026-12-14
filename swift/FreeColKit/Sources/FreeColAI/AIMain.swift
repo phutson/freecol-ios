@@ -22,25 +22,6 @@ import FreeColServer
 import FreeColUtil
 import FreeColXML
 
-/// How sound an object is (Java's IntegrityType): failed, fixed, or
-/// good.
-public enum Integrity: Int, Sendable {
-    case fail = -1
-    case fixed = 0
-    case good = 1
-
-    /// Not failed (safe).
-    public var isSafe: Bool { self != .fail }
-
-    /// Good becomes fixed; the others stay (fix).
-    func fixed() -> Integrity { self == .good ? .fixed : self }
-
-    /// The worse of the two (combine).
-    func combine(_ other: Integrity) -> Integrity {
-        rawValue <= other.rawValue ? self : other
-    }
-}
-
 /// Something the AI keeps, by identifier (server/ai/AIObject).
 open class AIObject {
     public unowned let aiMain: AIMain

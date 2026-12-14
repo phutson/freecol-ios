@@ -60,6 +60,15 @@ extension IndianSettlement: TradeLocation {
 /// ported: copyIn.
 public final class TradeRoute: FreeColGameObject, GameObjectReadable, Ownable {
 
+    public override func checkIntegrity(_ fix: Bool, _ log: IntegrityLog) -> Integrity {
+        var result = super.checkIntegrity(fix, log)
+        if let key = verifyKey {
+            log.add("In \(id ?? "null") \(Messages.message(key))")
+            result = .fail
+        }
+        return result
+    }
+
     public static let tag = "tradeRoute"
 
     public var name: String?

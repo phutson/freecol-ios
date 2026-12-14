@@ -58,6 +58,54 @@ public struct TileImprovementStyle: Hashable, Sendable, CustomStringConvertible 
 /// Not yet ported: checkIntegrity.
 public final class TileImprovement: TileItem, GameObjectReadable {
 
+    /// Rivers that connect to a tile with neither a river connecting
+    /// back nor water lose the connection; a finished road's style is
+    /// worked out again (Java's fixes for maps from 0.11.6 and earlier).
+    public override func checkIntegrity(_ fix: Bool, _ log: IntegrityLog) -> Integrity {
+        var result = super.checkIntegrity(fix, log)
+        if isRiver {
+            guard let conns = style?.string else {
+                log.add("Broken null style river at \(tile?.shortDescription ?? "null")")
+                return .fail
+            }
+            for (i, d) in Direction.longSides.enumerated() {
+                let c = conns[conns.index(conns.startIndex, offsetBy: i)]
+                guard c != "0" else { continue }
+                let t = tile?.neighbour(d)
+                let broken: Bool
+                if let river = t?.river {
+                    broken = !river.isConnected(to: d.reverseDirection)
+                } else {
+                    broken = t == nil || !(t?.type?.isWater ?? false)
+                }
+                guard broken else { continue }
+                if fix {
+                    setConnected(d, false)
+                    log.add("Removed broken river connection to \(d.javaName) at \(tile?.shortDescription ?? "null")")
+                    result = result.fixed()
+                } else {
+                    log.add("Broken river connection to \(d.javaName) at \(tile?.shortDescription ?? "null")")
+                    result = .fail
+                }
+            }
+        } else if isRoad && isComplete {
+            if fix {
+                let old = style
+                updateRoadConnections(true)
+                if style != old {
+                    log.add("Bad road style from \(old?.string ?? "null") to \(style?.string ?? "null")"
+                            + " fixed at \(tile?.shortDescription ?? "null")")
+                    result = result.fixed()
+                }
+            }
+            if style == nil {
+                log.add("Broken road with null style at \(tile?.shortDescription ?? "null")")
+                result = .fail
+            }
+        }
+        return result
+    }
+
     public static let tag = "tileImprovement"
     // @compat 0.11.3
     public static let oldTag = "tileimprovement"

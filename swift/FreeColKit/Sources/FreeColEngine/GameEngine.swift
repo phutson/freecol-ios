@@ -110,8 +110,10 @@ public actor GameEngine {
     /// - Parameter savedAI: The AI's objects, for a saved game: the AI
     ///   is read from them, or made afresh if there are none.
     private init(game: ServerGame, random: JavaRandom, messages: MessageBundle,
-                 savedAI: FreeColXMLReader?? = nil) throws {
+                 savedAI: FreeColXMLReader?? = nil, integrity: Integrity = .good, problems: [String] = []) throws {
         guard let human = game.livePlayers.first(where: { !$0.isAI }) else { throw EngineError.noHumanPlayer }
+        self.loadIntegrity = integrity
+        self.loadProblems = problems
         self.game = game
         self.random = random
         self.human = human
@@ -192,13 +194,22 @@ public actor GameEngine {
             try FreeColSavegameFile(url: url).readServerGame()
         }
         guard let game = saved.game as? ServerGame else { throw EngineError.failed("Not a server game") }
+        // As Java's server loads a game: fix what can be fixed, and play
+        // on whatever the result, noting what was found.
+        let log = IntegrityLog()
+        let integrity = game.checkIntegrity(true, log)
         game.finishLoading()
         // Java's server forgets whose turn it was, and the first player
         // to log in takes it (LoginMessage).
         if game.currentPlayer == nil { game.currentPlayer = game.livePlayers.first { !$0.isAI } }
         try self.init(game: game, random: saved.serverRandom ?? JavaRandom(seed: Int64.random(in: 0...Int64.max)),
-                      messages: messages, savedAI: .some(saved.aiMain))
+                      messages: messages, savedAI: .some(saved.aiMain), integrity: integrity, problems: log.lines)
     }
+
+    /// What Java's integrity check made of a loaded game (good, fixed,
+    /// or failed), and the problems it found.  A new game is good.
+    public private(set) var loadIntegrity = Integrity.good
+    public private(set) var loadProblems: [String] = []
 
     /// The state of the game's random number generator, as a save
     /// records it, so two games can be seen to be playing on alike.

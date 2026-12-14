@@ -30,6 +30,15 @@ import FreeColXML
 /// and plunder are in Defence.swift.
 open class Settlement: GoodsLocation, Ownable {
 
+    open override func checkIntegrity(_ fix: Bool, _ log: IntegrityLog) -> Integrity {
+        var result = super.checkIntegrity(fix, log)
+        if owner == nil {
+            log.add("Settlement without owner: \(id ?? "null")")
+            result = .fail
+        }
+        return result
+    }
+
     /// The food needed to grow a new colonist.
     public static let foodPerColonist = 200
 

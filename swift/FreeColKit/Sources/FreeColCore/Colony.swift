@@ -38,6 +38,51 @@ import FreeColXML
 ///   integrity checks.
 public final class Colony: Settlement, GameObjectReadable {
 
+    public override func checkIntegrity(_ fix: Bool, _ log: IntegrityLog) -> Integrity {
+        super.checkIntegrity(fix, log).combine(checkBuildQueueIntegrity(fix, log))
+    }
+
+    /// Check what is queued can be built, dropping what can not if
+    /// fixing (checkBuildQueueIntegrity).  As in Java, the item after
+    /// one dropped is not checked.
+    @discardableResult
+    public func checkBuildQueueIntegrity(_ fix: Bool, _ log: IntegrityLog? = nil) -> Integrity {
+        var result = Integrity.good
+        var assumeBuilt: [BuildableType] = []
+        var i = 0
+        while i < buildQueue.count {
+            let bt = buildQueue.values[i]
+            if noBuildReason(bt, assumeBuilt) == .none {
+                assumeBuilt.append(bt)
+            } else if fix {
+                log?.add("Invalid build queue item removed: \(bt.id ?? "null")")
+                buildQueue.remove(at: i)
+                result = result.fixed()
+            } else {
+                log?.add("Invalid build queue item: \(bt.id ?? "null")")
+                result = .fail
+            }
+            i += 1
+        }
+        assumeBuilt = []
+        i = 0
+        while i < populationQueue.count {
+            let ut = populationQueue.values[i]
+            if noBuildReason(ut, assumeBuilt) == .none {
+                assumeBuilt.append(ut)
+            } else if fix {
+                log?.add("Invalid population queue item removed: \(ut.id ?? "null")")
+                populationQueue.remove(at: i)
+                result = result.fixed()
+            } else {
+                log?.add("Invalid population queue item: \(ut.id ?? "null")")
+                result = .fail
+            }
+            i += 1
+        }
+        return result
+    }
+
     public static let tag = "colony"
 
     /// Liberty needed per rebel.

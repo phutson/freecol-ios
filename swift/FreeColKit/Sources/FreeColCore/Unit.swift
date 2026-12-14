@@ -35,6 +35,42 @@ import FreeColXML
 /// home settlement are weak.
 public final class Unit: GoodsLocation, GameObjectReadable, Locatable, Ownable, Consumer {
 
+    public override func checkIntegrity(_ fix: Bool, _ log: IntegrityLog) -> Integrity {
+        var result = super.checkIntegrity(fix, log)
+        if role == nil {
+            if fix {
+                role = specification?.defaultRole
+                log.add("Missing role set to default for: \(id ?? "null")")
+                result = result.fixed()
+            } else {
+                log.add("Missing role for: \(id ?? "null")")
+                result = .fail
+            }
+        }
+        if let d = destination as? FreeColGameObject, !d.isInitialized {
+            if fix {
+                destination = nil
+                log.add("Uninitialized destination cleared for: \(id ?? "null")")
+                result = result.fixed()
+            } else {
+                log.add("Uninitialized destination for: \(id ?? "null")")
+                result = .fail
+            }
+        }
+        if state == .improving && workImprovement == nil {
+            // From an improvement that could not be read.
+            if fix {
+                setStateUnchecked(.active)
+                log.add("Improving unit without improvement made active: \(id ?? "null")")
+                result = result.fixed()
+            } else {
+                log.add("Improving unit without improvement: \(id ?? "null")")
+                result = .fail
+            }
+        }
+        return result
+    }
+
     public static let tag = "unit"
 
     /// The trade value of a unit without a price.

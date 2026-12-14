@@ -38,6 +38,30 @@ import FreeColXML
 /// meant to run inside one actor.
 open class Game: FreeColGameObject {
 
+    /// Check the game is sound, and fix it if asked (checkIntegrity):
+    /// objects referred to but never read are dropped, then the map and
+    /// the players are checked.
+    open override func checkIntegrity(_ fix: Bool, _ log: IntegrityLog) -> Integrity {
+        var result = super.checkIntegrity(fix, log)
+        var dropped: [String] = []
+        for (id, entry) in objects {
+            guard let object = entry.object, !object.isInitialized else { continue }
+            dropped.append(" \(id)(\(type(of: object)))")
+            if fix {
+                objects[id] = nil
+                result = result.fixed()
+            } else {
+                result = .fail
+            }
+        }
+        if !dropped.isEmpty {
+            log.add("Uninitialized game ids: " + dropped.sorted().joined() + (fix ? " (dropped)" : ""))
+        }
+        if let map { result = result.combine(map.checkIntegrity(fix, log)) }
+        for p in players { result = result.combine(p.checkIntegrity(fix, log)) }
+        return result
+    }
+
     /// Whether this is the server's game, whose objects do what Java's
     /// server classes add (ServerIndianSettlement.setAlarm).
     open var isServer: Bool { false }

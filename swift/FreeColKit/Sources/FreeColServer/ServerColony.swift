@@ -175,31 +175,9 @@ extension Colony {
     }
 
     /// Drop what can no longer be built from the queues
-    /// (checkBuildQueueIntegrity with fixing).  As in Java, the item
-    /// after one dropped is not checked.
+    /// (checkBuildQueueIntegrity with fixing).
     public func checkBuildQueueIntegrity() {
-        var assumeBuilt: [BuildableType] = []
-        var i = 0
-        while i < buildQueue.count {
-            let bt = buildQueue.values[i]
-            if noBuildReason(bt, assumeBuilt) == .none {
-                assumeBuilt.append(bt)
-            } else {
-                buildQueue.remove(at: i)
-            }
-            i += 1
-        }
-        assumeBuilt = []
-        i = 0
-        while i < populationQueue.count {
-            let ut = populationQueue.values[i]
-            if noBuildReason(ut, assumeBuilt) == .none {
-                assumeBuilt.append(ut)
-            } else {
-                populationQueue.remove(at: i)
-            }
-            i += 1
-        }
+        checkBuildQueueIntegrity(true)
     }
 
     // MARK: Warnings

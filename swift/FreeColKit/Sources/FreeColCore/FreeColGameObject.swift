@@ -36,6 +36,12 @@ import FreeColXML
 /// checkIntegrity, which arrive with Player and the integrity checks.
 open class FreeColGameObject: FreeColObject {
 
+    /// Check this object is sound, and fix it if asked (checkIntegrity),
+    /// noting each problem in the log.
+    open func checkIntegrity(_ fix: Bool, _ log: IntegrityLog) -> Integrity {
+        .good
+    }
+
     /// The class index of game objects.
     public static let freeColGameObjectClassIndex = 50
 

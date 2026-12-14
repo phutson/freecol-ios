@@ -42,6 +42,36 @@ extension FreeColGameObject {
 /// routes, units and settlements.
 public final class Player: FreeColGameObject, GameObjectReadable {
 
+    public override func checkIntegrity(_ fix: Bool, _ log: IntegrityLog) -> Integrity {
+        var result = super.checkIntegrity(fix, log)
+        for unit in units {
+            if unit.owner == nil {
+                if fix {
+                    unit.owner = self
+                    log.add("Unit without owner assigned: \(unit.id ?? "null")")
+                    result = result.fixed()
+                } else {
+                    log.add("Unit without owner: \(unit.id ?? "null")")
+                    result = .fail
+                }
+            } else {
+                result = result.combine(unit.checkIntegrity(fix, log))
+            }
+        }
+        if let monarch { result = result.combine(monarch.checkIntegrity(fix, log)) }
+        for tr in tradeRoutes {
+            let tri = tr.checkIntegrity(fix, log)
+            if !tri.isSafe {
+                log.add("Dropping trade route: \(tr.id ?? "null")")
+                removeTradeRoute(tr)
+                result = result.fixed()
+            } else {
+                result = result.combine(tri)
+            }
+        }
+        return result
+    }
+
     public static let tag = "player"
 
     /// The kinds of player.

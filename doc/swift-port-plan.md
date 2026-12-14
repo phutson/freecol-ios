@@ -2475,8 +2475,8 @@ Phase 3 milestone.
 - **Limits:** Java's oracle can not play the REF game past twenty
   rounds: with every AI answering on one thread, the nested messages
   overflow the stack in round 21. The game's own integrity check on
-  loading (Game.checkIntegrity) is still not ported; Java's saves pass
-  it unchanged.
+  loading (Game.checkIntegrity) is now ported too; see "Status: the
+  integrity check on loading".
 - **Planted bugs:** 11 of 24 caught.
   - Saving and loading, 7 of 9: a value not saved, a loaded unit
     keeping its saved priority, loaded colonies listening, the players
@@ -3194,6 +3194,48 @@ trade at settlements).
   opened, the REF's infantry raised to 61, the men of war removed and 1
   artillery added; the game's military report then showed 61 infantry,
   30 cavalry and 31 artillery.
+
+### Status: the integrity check on loading
+
+- **What Java does:** its server checks every game it loads
+  (Game.checkIntegrity, with fixing), logs what it found and fixed, and
+  plays on whatever the result.  Only its command-line savegame check
+  reports the result.
+- **Ported:** the checks of the game (objects referred to but never
+  read are dropped), the map and its tiles (a land tile leading to
+  Europe), tile items (rivers connecting to land with no river, rivers
+  with no connections, finished roads' styles, resources and rumours
+  without a type), settlements without an owner, colony build and
+  population queues, units (no role, a destination never read,
+  improving nothing), and players' trade routes (dropped if they fail).
+  `Integrity` and `IntegrityLog` are in FreeColCore; the AI's check
+  uses the same `Integrity`.
+- **When:** `GameEngine(loading:)` runs it with fixing before the rest
+  of loading, as Java's loadGame does, and keeps the result and the
+  problems (`loadIntegrity`, `loadProblems`).  Like Java's game, the
+  app shows nothing.
+- **Java quirks kept:** the queue item after one removed is not
+  checked; and fixing a failure (a broken river removed) leaves the
+  result failed, since Java's fix() only turns good into fixed.
+- **Checked against Java** (`IntegrityOracle.java`, `integrity.zip`,
+  `IntegrityTests`): the economy game, and a copy damaged eleven ways by
+  `swift/scripts/make-damaged-game.py` (three rivers, a road, a land tile
+  leading to Europe, a unit improving nothing, a destination never read,
+  two queues, a trade route left with one stop).  Without fixing and
+  with fixing, the results and problem lines match, and the fixed games
+  as saved match.  The undamaged economy game fails too: one colony
+  queues docks it can not build, which Java's server removes on loading.
+- **One difference:** a destination never read.  Java keeps a
+  placeholder for it, which the check drops while clearing the
+  destination.  Swift's reference to it is weak, so the placeholder is
+  gone as soon as it is read, with the destination.  The game is left
+  the same, but Java's two lines about it have no counterpart.
+- **Planted bugs:** eight of eight caught (the land tile kept leading to
+  Europe, rivers' connections back ignored, roads not redone, failed
+  items kept, the queue item after a removal checked, an improving unit
+  kept, a bad trade route kept, fixing clearing a failure).
+- **Not shown:** trade route problems are written with the message's
+  text, without its values (the goods named in "always present").
 
 ### Status: sound and music done
 

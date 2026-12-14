@@ -28,6 +28,15 @@ import FreeColXML
 ///
 open class TileItem: FreeColGameObject, Locatable {
 
+    open override func checkIntegrity(_ fix: Bool, _ log: IntegrityLog) -> Integrity {
+        var result = super.checkIntegrity(fix, log)
+        if tile == nil {
+            log.add("Tile item with no tile: \(id ?? "null")")
+            result = .fail
+        }
+        return result
+    }
+
     /// The tile this item is on.
     public weak var tile: Tile?
 
@@ -106,6 +115,33 @@ open class TileItem: FreeColGameObject, Locatable {
 /// Not yet ported: invalidating the cache of a colony using the tile,
 /// which comes with Colony, and checkIntegrity.
 public final class TileItemContainer: FreeColGameObject, GameObjectReadable {
+
+    /// Check the items, and if fixing remove those that fail, and
+    /// rivers with no style or no connections (which the map editor can
+    /// leave).
+    public override func checkIntegrity(_ fix: Bool, _ log: IntegrityLog) -> Integrity {
+        var result = super.checkIntegrity(fix, log)
+        for ti in tileItems {
+            var integ = ti.checkIntegrity(fix, log)
+            if fix {
+                if let tim = ti as? TileImprovement, tim.isRiver {
+                    if tim.style == nil {
+                        log.add("TileImprovement null river style: \(tim)")
+                        integ = .fail
+                    } else if tim.style?.string == "0000" {
+                        log.add("TileImprovement 0000 river: \(tim)")
+                        integ = .fail
+                    }
+                }
+                if !integ.isSafe {
+                    removeTileItem(ti)
+                    integ = integ.fixed()
+                }
+            }
+            result = result.combine(integ)
+        }
+        return result
+    }
 
     public static let tag = "tileItemContainer"
     // @compat 0.11.3
@@ -345,6 +381,15 @@ public final class TileItemContainer: FreeColGameObject, GameObjectReadable {
 /// (common/model/Resource).
 public final class Resource: TileItem, GameObjectReadable {
 
+    public override func checkIntegrity(_ fix: Bool, _ log: IntegrityLog) -> Integrity {
+        var result = super.checkIntegrity(fix, log)
+        if type == nil {
+            log.add("Resource without type: \(id ?? "null")")
+            result = .fail
+        }
+        return result
+    }
+
     public static let tag = "resource"
 
     /// The quantity of an inexhaustible resource.
@@ -457,6 +502,15 @@ public final class Resource: TileItem, GameObjectReadable {
 /// The message for finding nothing is the server's (it needs the
 /// name cache).
 public final class LostCityRumour: TileItem, GameObjectReadable {
+
+    public override func checkIntegrity(_ fix: Bool, _ log: IntegrityLog) -> Integrity {
+        var result = super.checkIntegrity(fix, log)
+        if type == .noSuchRumour {
+            log.add("Rumour with null type: \(id ?? "null")")
+            result = .fail
+        }
+        return result
+    }
 
     public static let tag = "lostCityRumour"
 

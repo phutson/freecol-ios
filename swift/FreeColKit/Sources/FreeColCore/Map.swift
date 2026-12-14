@@ -35,6 +35,16 @@ import FreeColXML
 /// - copyIn and checkIntegrity.
 public final class Map: FreeColGameObject, GameObjectReadable, Location {
 
+    public override func checkIntegrity(_ fix: Bool, _ log: IntegrityLog) -> Integrity {
+        var result = super.checkIntegrity(fix, log)
+        for y in 0..<max(height, 0) {
+            for x in 0..<max(width, 0) {
+                if let t = tile(x, y) { result = result.combine(t.checkIntegrity(fix, log)) }
+            }
+        }
+        return result
+    }
+
     public static let tag = "map"
 
     /// The number of rows at the top and bottom that are polar.
