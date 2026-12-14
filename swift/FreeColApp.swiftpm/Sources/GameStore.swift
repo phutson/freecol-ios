@@ -585,13 +585,9 @@ final class GameStore {
         case .rename(let id):
             renamingColonyId = id
         case .settlement(let id):
-            if let row = await engine?.nativesReport().flatMap(\.settlements).first(where: { $0.id == id }) {
-                let wanted = row.wanted.filter { !$0.isEmpty }.joined(separator: ", ")
-                notices.append([row.name, row.alarm, row.skill, row.mostHated, row.mission ?? "", wanted]
-                    .filter { !$0.isEmpty }.joined(separator: "\n"))
-            }
+            settlementPanel = await engine?.settlementPanel(id)
         case .tile:
-            notices.append(item.label)
+            tilePanel = await engine?.tilePanel(at)
         case .unit(let id): await play(.select(unitId: id))
         case .dumpCargo(let id): await play(.dumpCargo(carrierId: id))
         case .activateAll: await play(.activateAll(at))
@@ -601,6 +597,9 @@ final class GameStore {
 
     /// The colony being renamed, while its name is asked for.
     var renamingColonyId: String?
+    /// A tile's or a native settlement's panel, read from the tile menu.
+    var tilePanel: TilePanel?
+    var settlementPanel: SettlementPanel?
 
     /// Load a saved game.
     func load(_ url: URL) async {
@@ -686,6 +685,8 @@ final class GameStore {
         destinationPath = nil
         tileMenu = nil
         tileMenuAt = nil
+        tilePanel = nil
+        settlementPanel = nil
         sendingUnitId = nil
         savePrompt = false
         question = nil

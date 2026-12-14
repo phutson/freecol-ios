@@ -609,7 +609,7 @@ class EuropeanAIPlayer: MissionAIPlayer {
 
     /// The player's land strength against another's, from the nation
     /// summary it last had of it, or -1 with none (getStrengthRatio).
-    private func strengthRatio(_ other: Player?) -> Double {
+    func strengthRatio(_ other: Player?) -> Double {
         guard let ns = nationSummaries[other?.id ?? ""] else { return -1 }
         return Player.strengthRatio(Double(player.calculateStrength(naval: false)), Double(ns.militaryStrength))
     }

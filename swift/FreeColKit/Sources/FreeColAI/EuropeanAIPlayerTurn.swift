@@ -184,7 +184,7 @@ extension EuropeanAIPlayer {
         }
 
         if game.turn.number > 300 && player.isAtWar && next() < percent(GameOptions.offensiveLandUnitCheat) {
-            aiMain.record(NotYetPorted("the European AI's mercenary cheat"), player.nationId ?? "")
+            enlistMercenaries(europe)
         }
 
         // Always a new armed ship if the navy is gone; otherwise a chance
@@ -205,6 +205,54 @@ extension EuropeanAIPlayer {
             _ = cheatUnit(spec.unitTypeList.filter {
                 $0.hasAbility(Ability.navalUnit) && $0.isAvailableTo(player) && $0.hasPrice && $0.space > 0
             }.map(choice))
+        }
+    }
+
+    /// Late in a war, mercenaries enlisted in Europe and sent against an
+    /// enemy (the offensive land unit cheat): with few colonies, the
+    /// weakest European port of an enemy; otherwise an enemy settlement
+    /// near a colony, a badly defended one if any.  Enemies about as
+    /// strong as the player are preferred.
+    private func enlistMercenaries(_ europe: Europe) {
+        let wars = game.livePlayers(excluding: player).filter { player.stance($0) == .war }
+        let preferred = wars.filter {
+            let strength = strengthRatio($0)
+            return strength < 3.0 / 2.0 && strength > 2.0 / 3.0
+        }
+        let enemies = preferred.isEmpty ? wars : preferred
+        let colonies = player.colonyList
+        var target: (any Location)?
+        if colonies.count < 3 {
+            // The first of the best, as Java's maximize.
+            var best: Double?
+            for c in enemies.filter(\.isEuropean).flatMap(\.connectedPortList) {
+                let score: Double
+                if let stockade = c.stockade {
+                    score = (100000.0 / Double(c.unitCount)) / (Double(stockade.level) + 1.5)
+                } else {
+                    score = 1.0
+                }
+                if best == nil || score > best! {
+                    best = score
+                    target = c
+                }
+            }
+        }
+        if target == nil && !colonies.isEmpty {
+            var bad = badlyDefended
+            if bad.isEmpty { bad = aiColonies() }
+            if let defend = RandomUtils.randomMember("AIColony to defend", bad, aiRandom),
+               let t = game.map?.searchCircle(defend.colony.tile, GoalDeciders.enemySettlement(enemies), 30) {
+                target = t.settlement
+            }
+        }
+        guard let target, let monarch = player.monarch else { return }
+        var mercs: [AbstractUnit] = []
+        if monarch.loadMercenaries(aiRandom, &mercs) > 0 {
+            for u in player.createUnits(mercs, europe, aiRandom) {
+                guard let aiu = aiUnit(u) else { continue } // Can not happen.
+                _ = seekAndDestroyMission(aiu, target)
+            }
         }
     }
 

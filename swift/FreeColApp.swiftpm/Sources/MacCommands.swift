@@ -222,3 +222,74 @@ struct MinimumWindowSize: UIViewRepresentable {
         }
     }
 }
+
+/// The scroll wheel and two-finger trackpad scrolling, as pan deltas in
+/// points (a Mac, or an iPad with a mouse or trackpad).  A pan recognizer
+/// on the window that takes scrolling only, never touches, so dragging
+/// and pinching the map are left alone; reported only over this view's
+/// screen and bounds, as the right click is.
+struct ScrollPanReader: UIViewRepresentable {
+    var action: (CGSize) -> Void
+
+    func makeUIView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.isUserInteractionEnabled = false
+        probe.action = action
+        return probe
+    }
+
+    func updateUIView(_ probe: Probe, context: Context) {
+        probe.action = action
+    }
+
+    final class Probe: UIView, UIGestureRecognizerDelegate {
+        var action: (CGSize) -> Void = { _ in }
+        private var pan: UIPanGestureRecognizer?
+        private var last: CGPoint = .zero
+        private var inside = false
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if let pan { pan.view?.removeGestureRecognizer(pan) }
+            pan = nil
+            guard let window else { return }
+            let p = UIPanGestureRecognizer(target: self, action: #selector(scrolled(_:)))
+            p.allowedScrollTypesMask = .all
+            p.allowedTouchTypes = []
+            p.cancelsTouchesInView = false
+            p.delegate = self
+            window.addGestureRecognizer(p)
+            pan = p
+        }
+
+        @objc private func scrolled(_ p: UIPanGestureRecognizer) {
+            guard let window else { return }
+            let t = p.translation(in: window)
+            switch p.state {
+            case .began:
+                last = .zero
+                let location = p.location(in: window)
+                let hit = window.hitTest(location, with: nil)
+                inside = hit.map { Self.screen(of: $0) === Self.screen(of: self) } ?? false
+                    && bounds.contains(window.convert(location, to: self))
+                fallthrough
+            case .changed:
+                if inside { action(CGSize(width: t.x - last.x, height: t.y - last.y)) }
+                last = t
+            default:
+                inside = false
+            }
+        }
+
+        func gestureRecognizer(_ g: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+        /// The SwiftUI screen a view is drawn in: the window's, or a
+        /// sheet's.
+        private static func screen(of view: UIView) -> UIView? {
+            var v: UIView? = view
+            while let u = v, !String(describing: type(of: u)).hasPrefix("_UIHostingView") { v = u.superview }
+            return v
+        }
+    }
+}

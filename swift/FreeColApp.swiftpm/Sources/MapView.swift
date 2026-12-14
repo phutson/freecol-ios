@@ -97,6 +97,11 @@ struct MapView: View {
             .background(SecondaryClickReader { point in
                 if let tile = tile(at: point, geometry.size, centre) { onLongPress(tile) }
             })
+            // The scroll wheel and trackpad move the map as a drag does.
+            .background(ScrollPanReader { delta in
+                let from = self.centre ?? initialCentre
+                self.centre = clamped(CGPoint(x: from.x - delta.width / zoom, y: from.y - delta.height / zoom))
+            })
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Map")
             .accessibilityChildren { accessibleMap }

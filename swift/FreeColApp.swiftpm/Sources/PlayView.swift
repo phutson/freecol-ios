@@ -81,6 +81,15 @@ struct PlayView: View {
         .sheet(isPresented: Binding(get: { store.routes != nil }, set: { if !$0 { store.closeRoutes() } })) {
             if let routes = store.routes { TradeRoutesView(screen: routes).environment(store) }
         }
+        .sheet(isPresented: Binding(get: { store.tilePanel != nil }, set: { if !$0 { store.tilePanel = nil } })) {
+            if let panel = store.tilePanel { TilePanelView(panel: panel, images: images).environment(store) }
+        }
+        .sheet(isPresented: Binding(get: { store.settlementPanel != nil },
+                                    set: { if !$0 { store.settlementPanel = nil } })) {
+            if let panel = store.settlementPanel {
+                SettlementPanelView(panel: panel, images: images).environment(store)
+            }
+        }
         // The game is won: answered only by its buttons.
         .sheet(isPresented: Binding(get: { store.victory != nil }, set: { _ in })) {
             if let victory = store.victory { VictoryView(request: victory, images: images).environment(store) }
@@ -490,7 +499,8 @@ struct Dialogs: ViewModifier {
     /// alert would dismiss.
     private var sheetShown: Bool {
         store.trade != nil || store.negotiation != nil || store.spiedColony != nil || store.routes != nil
-            || store.sendingUnitId != nil || store.tileMenu != nil
+            || store.sendingUnitId != nil || store.tileMenu != nil || store.tilePanel != nil
+            || store.settlementPanel != nil
     }
 
     /// A presentation binding that runs an action when dismissed.

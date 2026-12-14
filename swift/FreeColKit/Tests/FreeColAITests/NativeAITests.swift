@@ -252,6 +252,15 @@ struct NativeAITests {
         try playSaved("all-units", "freecol-unitai-seed1.fsg", .all)
     }
 
+    /// Five rounds of the late war game (from LateWarGameMaker): turn
+    /// 301, every computer European at war with the human, gold to hire
+    /// with, and the late cheat certain, so mercenaries are enlisted
+    /// against the human each turn; France, with two colonies, goes
+    /// after the weakest port.
+    @Test func allWorkingLateWar() throws {
+        try playSaved("all-latewar", "freecol-latewar-seed1.fsg", .all, rounds: 5)
+    }
+
     /// The milestone of doc/swift-port-plan.md's Phase 3: sixty rounds
     /// of two new games, the computer players playing as Java's every
     /// round.

@@ -489,6 +489,14 @@ public final class Specification {
         return unitChange(UnitChangeType.education, student, learn)?.turns
     }
 
+    /// The expert at producing a goods type (getExpertForProducing): the
+    /// last unit type with it as its expert production, as Java's map
+    /// keeps.
+    public func expertForProducing(_ goodsType: GoodsType?) -> UnitType? {
+        guard let goodsType else { return nil }
+        return unitTypeList.last { $0.expertProduction === goodsType }
+    }
+
     /// The basic colonist (Java notes this should go).
     public var defaultUnitType: UnitType? {
         getUnitType("model.unit.freeColonist")

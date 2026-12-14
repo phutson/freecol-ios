@@ -2347,7 +2347,18 @@ every computer player working.
     carried, so they never went after cargo;
   - the seek-and-destroy mission held its target weakly, losing a
     destroyed target that Java keeps.
-- **Not ported:** the mercenary cheat after turn 300.
+- **The mercenary cheat after turn 300 (done later, Phase 6):** an AI at
+  war hires mercenaries in Europe and sends them to seek and destroy:
+  with fewer than three colonies, the weakest port of an enemy;
+  otherwise an enemy settlement within 30 tiles of one of its colonies.
+  Checked by `allWorkingLateWar`: five rounds of a game made for it
+  (`LateWarGameMaker.java`: the units game at turn 301, a French colony
+  given to the human, every computer European at war with the human,
+  20,000 gold each, the cheat certain), against Java's recording.
+  Skipping the cheat, or always searching near a colony, is caught.
+  Two planted bugs are not, as this game can not show them: ties among
+  the weakest ports, and the preference for enemies of like strength
+  (each AI has one enemy).
 - **Trade items valued (done later, Phase 6):** the European AI values
   every item of a trade as Java does (TradeItem.evaluateFor): colonies
   (invalid if no longer the giver's, or one an AI keeps), units (an AI
@@ -2987,7 +2998,7 @@ trade at settlements).
   with the odds or going to the tile, the active unit's actions,
   the colony and renaming it, the settlement, the tile, and the units
   with what they carry.  Reading about a tile or a native settlement
-  shows a short notice, not Java's panels.
+  shows Java's panels (TilePanel, IndianSettlementPanel; see Phase 6).
 - **Files and sharing:** the app's documents are now open to the Files
   app, saved games can be shared, deleted and imported, which reaches
   iCloud Drive through the system's pickers.
@@ -3109,6 +3120,29 @@ trade at settlements).
   Java's text with Enter Revenge Mode and Quit, and revenge brings the
   player back with The Flying Dutchman, its turn begun.  Quit itself
   and the Mac were not tried.
+
+### Status: tile and settlement panels
+
+- **Tile panel** (TilePanel): from the tile menu, the tile's name and
+  place, region, owner, owning settlement, defence bonus (when there is
+  one), movement cost, and what a free colonist could make there, with
+  the expert's amount after a slash when more.  Java keeps one label
+  across the goods, so a goods with an expert bonus but nothing of its
+  own changes the label before it; that is kept.
+- **Native settlement panel** (IndianSettlementPanel): its name, nation,
+  capital, tension and "$" if worth scouting; the missionary; the skill
+  taught; the nation most hated; the goods wanted, with the last sale.
+- **Checked** against Java (`PanelOracle.java`, `panels.zip`,
+  `PanelTests`): 724 tiles round the human player's units in five games,
+  and every native settlement on an explored tile as each European
+  player sees it (three visited, by computer players).  Four of six
+  bugs planted are caught (the shared label, defence always shown, no
+  "$", most hated by visit).  Two can not show: the first expert for a
+  goods rather than the last (these rules have one expert per goods),
+  and the skill shown before a visit (a player's copy does not have it
+  until then).
+- **Seen in the iPad simulator:** Tetonwan's panel and its tile's, from
+  the tile menu, with Java's text.
 
 ### Status: sound and music done
 
@@ -3392,8 +3426,11 @@ as it can with the iOS app.
   F12, some with Shift).  Checked on the Mac: the keys open the reports
   and switch between them while open.
 - **Not done:**
-  - **Map controls:** no scroll wheel or trackpad panning.  Dragging and
-    pinching work.
+  - **Map controls:** the scroll wheel and two-finger trackpad scrolling
+    now pan the map (`ScrollPanReader`, a pan recognizer on the window
+    taking scrolling only), on the Mac and on an iPad with a trackpad.
+    Built, but not yet tried: the Mac's screen was locked and the
+    simulator has no scroll wheel to drive.
   - **Look:** not seen.  Nobody has looked at the Mac window or listened
     to its sound.
   - **Release:** distribution signing and notarization.

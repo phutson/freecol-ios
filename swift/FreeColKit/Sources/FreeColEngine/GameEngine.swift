@@ -599,6 +599,19 @@ public actor GameEngine {
         return Messages.$scopedBundle.withValue(messages) { HighScore.record(human, in: url) }
     }
 
+    /// A tile's panel (TilePanel), for reading about it from its menu.
+    public func tilePanel(_ position: MapPosition) -> TilePanel? {
+        Messages.$scopedBundle.withValue(messages) { play.view.tile(position).flatMap { play.view.tilePanel($0) } }
+    }
+
+    /// A native settlement's panel (IndianSettlementPanel).
+    public func settlementPanel(_ settlementId: String) -> SettlementPanel? {
+        Messages.$scopedBundle.withValue(messages) {
+            play.view.game.getFreeColGameObject(settlementId, as: IndianSettlement.self)
+                .flatMap { play.view.settlementPanel($0) }
+        }
+    }
+
     /// What the info panel says of a tile, for the pointer resting on it.
     public func tileInfo(_ position: MapPosition) -> TileInfo? {
         Messages.$scopedBundle.withValue(messages) { play.view.tile(position).map { play.view.tileInfo($0) } }
