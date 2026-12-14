@@ -2347,9 +2347,21 @@ every computer player working.
     carried, so they never went after cargo;
   - the seek-and-destroy mission held its target weakly, losing a
     destroyed target that Java keeps.
-- **Not ported:** the mercenary cheat after turn 300, and evaluating
-  colony, goods, unit and incitement trade items (recorded as not yet
-  ported if met).
+- **Not ported:** the mercenary cheat after turn 300.
+- **Trade items valued (done later, Phase 6):** the European AI values
+  every item of a trade as Java does (TradeItem.evaluateFor): colonies
+  (invalid if no longer the giver's, or one an AI keeps), units (an AI
+  with fewer than ten gives none), goods at market prices after tax,
+  and inciting by strength against the victim, from the summary it last
+  had (-1 without one, and Java's int cast when the ratio is 0).  Until
+  then any such item was refused, so a trade with goods, a colony, a
+  unit or inciting in it never went through.  Checked against Java
+  (`TradeItemOracle.java`, `tradeitems.zip`, `TradeItemTests`): every
+  pair of Europeans in six games, each kind given and received,
+  inciting with and without a summary, and colonies lost before the
+  answer.  Five bugs planted are caught.  `giftOfGoodsAccepted` plays a
+  merchantman giving its furs to a French colony, which is accepted
+  (refused before).
 - **Planted bugs:** 8 of 22 caught. The four older every-AI games
   catch 2: the transport's destination bound and its cargo refill
   threshold. The units game adds 6: the escort's reach, the defensive

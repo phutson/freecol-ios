@@ -286,6 +286,17 @@ public final class ColonyTradeItem: TradeItem {
         game.getFreeColGameObject(colonyId) as? Colony
     }
 
+    /// The colony's worth to a player: what it costs to give, or gains
+    /// to get; invalid if the colony is not the giver's, or is one an AI
+    /// will not part with.
+    public override func evaluateFor(_ player: Player) -> Int {
+        guard let game = player.game, let colony = colony(game),
+              (source === player) == player.owns(colony) else { return TradeItem.invalidTradeItem }
+        let value = colony.evaluateFor(player)
+        if value == Int(Int32.min) { return TradeItem.invalidTradeItem }
+        return player.owns(colony) ? -value : value
+    }
+
     public override func readAttributes(_ xr: FreeColXMLReader) throws {
         try super.readAttributes(xr)
         colonyId = xr.attribute("colony", default: nil)
@@ -327,6 +338,16 @@ public final class UnitTradeItem: TradeItem {
     public override var isUnique: Bool { false }
     public override var tradeUnit: Unit? { unit }
 
+    /// The unit's worth to a player: its value, lost when given (which
+    /// an AI with fewer than ten units will not do) and gained when got.
+    public override func evaluateFor(_ player: Player) -> Int {
+        guard isValid, let unit else { return TradeItem.invalidTradeItem }
+        if source === player {
+            return player.isAI && player.unitCount < 10 ? TradeItem.invalidTradeItem : -unit.evaluateFor(player)
+        }
+        return unit.evaluateFor(player)
+    }
+
     public override func readAttributes(_ xr: FreeColXMLReader) throws {
         try super.readAttributes(xr)
         unit = try xr.findFreeColGameObject(game!, "unit", Unit.self, required: false)
@@ -365,6 +386,18 @@ public final class InciteTradeItem: TradeItem {
 
     public override var isUnique: Bool { true }
     public override var tradeVictim: Player? { victim }
+
+    /// What inciting costs a player, given its strength against the
+    /// victim's as a ratio (Player.getStrengthRatio, -1 when the victim's
+    /// strength is not known): never against an ally, nothing against an
+    /// enemy, else 50 over the ratio, rounded and cut to a Java int.
+    public func evaluateFor(_ player: Player, strengthRatio ratio: Double) -> Int {
+        switch player.stance(victim) {
+        case .alliance: return TradeItem.invalidTradeItem
+        case .war: return 0 // Not invalid: the other may not know our stance.
+        default: return -Int(Int32(truncatingIfNeeded: JavaMath.round(50.0 / ratio)))
+        }
+    }
 
     public override func readAttributes(_ xr: FreeColXMLReader) throws {
         try super.readAttributes(xr)

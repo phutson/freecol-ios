@@ -255,6 +255,25 @@ import Testing
         }
     }
 
+    /// A merchantman gives its furs to a French colony: goods are worth
+    /// something to the French AI now, so a gift is accepted and the
+    /// furs are gone (they were refused while goods could not be valued).
+    @Test func giftOfGoodsAccepted() async throws {
+        let engine = try await V.engine("diplomacy")
+        let d = try #require(await V.direction(engine, "unit:6255", "ENTER_SETTLEMENT_WITH_CARRIER_AND_GOODS"))
+        let r = try await engine.play(.move(unitId: "unit:6255", direction: d))
+        let n = try #require(Self.negotiation(r))
+        let screen = try #require(await engine.negotiationScreen(n, items: [], changed: false))
+        let furs = try #require(screen.goodsOffer?.first)
+        #expect(Self.amount(r.snapshot, "unit:6255", furs.goodsTypeId) == furs.amount)
+        let items = [TradeOffer.goods(fromPlayer: true, goodsTypeId: furs.goodsTypeId, amount: furs.amount,
+                                      locationId: furs.locationId)]
+        let answer = await engine.respond(.negotiation(n), .agreement(.send, items))
+        #expect(answer.refusal == nil)
+        #expect(Self.notices(answer).contains { $0.contains("accepted") }, "\(answer.events)")
+        #expect(Self.amount(answer.snapshot, "unit:6255", furs.goodsTypeId) == 0)
+    }
+
     /// A soldier demands tribute of a French colony.
     @Test func europeanTribute() async throws {
         let engine = try await V.engine("diplomacy")

@@ -580,16 +580,13 @@ class EuropeanAIPlayer: MissionAIPlayer {
 
     /// What a trade item is worth to the player (evaluateFor).  A stance
     /// is judged by strength, from the nation summary of the other side.
-    private func evaluate(_ item: TradeItem) -> Int {
+    func evaluate(_ item: TradeItem) -> Int {
+        if let incite = item as? InciteTradeItem {
+            return incite.evaluateFor(player, strengthRatio: strengthRatio(incite.victim))
+        }
         if let stance = item.tradeStance {
             guard let other = item.other(player) else { return TradeItem.invalidTradeItem }
-            let ratio: Double
-            if let ns = nationSummaries[other.id ?? ""] {
-                ratio = Player.strengthRatio(Double(player.calculateStrength(naval: false)),
-                                             Double(ns.militaryStrength))
-            } else {
-                ratio = -1
-            }
+            let ratio = strengthRatio(other)
             var value = Int(JavaMath.round(100 * ratio))
             switch stance {
             case .war:
@@ -607,9 +604,14 @@ class EuropeanAIPlayer: MissionAIPlayer {
             }
             return value
         }
-        if item is GoldTradeItem { return item.evaluateFor(player) }
-        aiMain.record(NotYetPorted("evaluating a \(type(of: item))"), player.nationId ?? "")
-        return TradeItem.invalidTradeItem
+        return item.evaluateFor(player)
+    }
+
+    /// The player's land strength against another's, from the nation
+    /// summary it last had of it, or -1 with none (getStrengthRatio).
+    private func strengthRatio(_ other: Player?) -> Double {
+        guard let ns = nationSummaries[other?.id ?? ""] else { return -1 }
+        return Player.strengthRatio(Double(player.calculateStrength(naval: false)), Double(ns.militaryStrength))
     }
 
     /// Reject a trade, unless a Franklin or contact stance can be
