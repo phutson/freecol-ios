@@ -29,6 +29,7 @@ struct FreeColApp: App {
             ContentView()
                 .environment(store)
                 .onAppear { store.startAudio() }
+                .task { await store.loadLanguage() }
                 .background(MinimumWindowSize(size: CGSize(width: 900, height: 640)))
         }
         .commands { GameCommands(store: store) }
@@ -61,7 +62,7 @@ struct ContentView: View {
             } else if store.busy {
                 ProgressView().tint(.white)
             } else {
-                SetupView()
+                SetupView().id(store.languageVersion)
             }
         }
         // From the menus, on the setup screen as in a game: the music

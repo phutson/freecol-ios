@@ -126,21 +126,21 @@ struct TopBar: View {
         HStack {
             Text("\(snapshot.player?.nationName ?? "") — \(snapshot.turnName)")
                 .font(.headline)
-            if let gold = snapshot.player?.gold { Text("\(gold) gold").monospacedDigit() }
+            if let gold = snapshot.player?.gold { Text("\(gold) \(tr("gold", "gold"))").monospacedDigit() }
             Spacer()
-            Menu("Game") {
-                Button("Reports") { Task { await store.openReports() } }
-                Button("Trade routes") { Task { await store.openRoutes() } }
-                Button("New game…") { store.stopGamePrompt = true }
-                Button("Save…") { store.savePrompt = true }
+            Menu(tr("menuBar.game", "Game")) {
+                Button(tr("menuBar.report", "Reports")) { Task { await store.openReports() } }
+                Button(tr("tradeRouteAction.name", "Trade routes")) { Task { await store.openRoutes() } }
+                Button(tr("newAction.name", "New game") + "…") { store.stopGamePrompt = true }
+                Button(tr("saveAction.name", "Save") + "…") { store.savePrompt = true }
                 Button("Sound…") { store.soundSettingsShown = true }
-                Button("Retire…") { store.retirePrompt = true }
+                Button(tr("retireAction.name", "Retire") + "…") { store.retirePrompt = true }
             }
             if snapshot.europe != nil {
-                Button("Europe") { Task { await store.openEurope() } }
+                Button(tr("europeAction.name", "Europe")) { Task { await store.openEurope() } }
             }
-            Button("Next unit") { Task { await store.play(.wait) } }
-            Button("End turn") { Task { await store.play(.endTurn) } }
+            Button(tr("waitAction.name", "Next unit")) { Task { await store.play(.wait) } }
+            Button(tr("endTurnAction.name", "End turn")) { Task { await store.play(.endTurn) } }
                 .buttonStyle(.borderedProminent)
                 .disabled(!snapshot.isPlayersTurn)
         }
@@ -150,32 +150,32 @@ struct TopBar: View {
         // that takes a while.
         .allowsHitTesting(!store.busy)
         .disabled(store.showsBusy)
-        .alert("Rename the colony", isPresented: Binding(get: { store.renamingColonyId != nil },
+        .alert(tr("renameAction.name", "Rename the colony"), isPresented: Binding(get: { store.renamingColonyId != nil },
                                                          set: { if !$0 { store.renamingColonyId = nil } })) {
-            TextField("Name", text: $newName)
+            TextField(tr("name", "Name"), text: $newName)
                 .onAppear { newName = snapshot.colony(store.renamingColonyId ?? "")?.name ?? "" }
-            Button("Rename") {
+            Button(tr("rename", "Rename")) {
                 if let id = store.renamingColonyId {
                     Task { await store.play(.renameColony(colonyId: id, name: newName)) }
                 }
             }
-            Button("Cancel", role: .cancel) {}
+            Button(tr("cancel", "Cancel"), role: .cancel) {}
         }
-        .alert("Save the game", isPresented: Binding(get: { store.savePrompt }, set: { store.savePrompt = $0 })) {
-            TextField("Name", text: $saveName)
+        .alert(tr("saveAction.name", "Save the game"), isPresented: Binding(get: { store.savePrompt }, set: { store.savePrompt = $0 })) {
+            TextField(tr("name", "Name"), text: $saveName)
                 .onAppear { saveName = "\(snapshot.player?.nationName ?? "") \(snapshot.turnName)" }
-            Button("Save") { Task { await store.save(as: saveName) } }
-            Button("Cancel", role: .cancel) {}
+            Button(tr("save", "Save")) { Task { await store.save(as: saveName) } }
+            Button(tr("cancel", "Cancel"), role: .cancel) {}
         }
-        .alert("A game is already running.",
+        .alert(tr("stopCurrentGame.text", "A game is already running."),
                isPresented: Binding(get: { store.stopGamePrompt }, set: { store.stopGamePrompt = $0 })) {
-            Button("Stop Game", role: .destructive) { store.stopGame() }
-            Button("Cancel", role: .cancel) {}
+            Button(tr("stopCurrentGame.yes", "Stop Game"), role: .destructive) { store.stopGame() }
+            Button(tr("cancel", "Cancel"), role: .cancel) {}
         }
-        .alert("Are you sure you want to retire?",
+        .alert(tr("retireDialog.areYouSure.text", "Are you sure you want to retire?"),
                isPresented: Binding(get: { store.retirePrompt }, set: { store.retirePrompt = $0 })) {
-            Button("Retire", role: .destructive) { Task { await store.retire() } }
-            Button("Cancel", role: .cancel) {}
+            Button(tr("retireAction.name", "Retire"), role: .destructive) { Task { await store.retire() } }
+            Button(tr("cancel", "Cancel"), role: .cancel) {}
         } message: {
             Text("Your score goes in the high scores if it earns a place, and the game ends.")
         }
@@ -192,8 +192,8 @@ struct SoundSettings: View {
     var body: some View {
         NavigationStack {
             Form {
-                volume("Music", $music)
-                volume("Sound effects", $effects)
+                volume(tr("music", "Music"), $music)
+                volume(tr("installer.SoundEffects", "Sound effects"), $effects)
                 Section {
                     Button("Turn all sound off") {
                         music = 0
@@ -203,7 +203,7 @@ struct SoundSettings: View {
                 }
             }
             .navigationTitle("Sound")
-            .toolbar { Button("Done") { dismiss() } }
+            .toolbar { Button(tr("close", "Done")) { dismiss() } }
             .onChange(of: music) { store.audio?.volumesChanged() }
             .onChange(of: effects) { store.audio?.volumesChanged() }
         }
@@ -213,7 +213,7 @@ struct SoundSettings: View {
         LabeledContent(title) {
             HStack {
                 Slider(value: value, in: 0...100, step: 5)
-                Text(value.wrappedValue == 0 ? "Off" : "\(Int(value.wrappedValue))%")
+                Text(value.wrappedValue == 0 ? tr("clientOptions.gui.moveAnimationSpeed.off", "Off") : "\(Int(value.wrappedValue))%")
                     .monospacedDigit()
                     .frame(width: 44, alignment: .trailing)
             }
@@ -256,7 +256,7 @@ struct UnitPanel: View {
             DirectionPad { d in Task { await store.play(.move(unitId: unit.id, direction: d)) } }
             VStack(alignment: .leading, spacing: 8) {
                 Text(unit.label).font(.headline)
-                Text("Moves \(moves) · \(unit.state.lowercased())").font(.subheadline).foregroundStyle(.secondary)
+                Text("\(trLabel("infoPanel.moves", "Moves")) \(moves)" + Self.stateName(unit.state)).font(.subheadline).foregroundStyle(.secondary)
                 actions
                 if store.choosingGoto && !store.draggingGoto {
                     // With a pointer, the way follows it and one click goes.
@@ -279,10 +279,10 @@ struct UnitPanel: View {
         let a = store.actions
         let improvements = (a?.improvements ?? [:]).filter(\.value).keys.sorted()
         return FlowLayout {
-            button("Wait") { await store.play(.wait) }
-            button("Done") { await store.play(.skip(unitId: unit.id)) }
-            button("Sentry") { await store.play(.changeState(unitId: unit.id, state: "SENTRY")) }
-            button("Fortify", enabled: a?.fortify == true) {
+            button(tr("waitAction.name", "Wait")) { await store.play(.wait) }
+            button(tr("skipUnitAction.name", "Done")) { await store.play(.skip(unitId: unit.id)) }
+            button(tr("sentryAction.name", "Sentry")) { await store.play(.changeState(unitId: unit.id, state: "SENTRY")) }
+            button(tr("fortifyAction.name", "Fortify"), enabled: a?.fortify == true) {
                 await store.play(.changeState(unitId: unit.id, state: "FORTIFYING"))
             }
             ForEach(improvements, id: \.self) { suffix in
@@ -290,23 +290,38 @@ struct UnitPanel: View {
                     await store.play(.improve(unitId: unit.id, improvementTypeId: "model.improvement." + suffix))
                 }
             }
-            button("Build colony", enabled: a?.buildColony == true) { await store.play(.buildColony(unitId: unit.id)) }
+            button(tr("buildColonyAction.name", "Build colony"), enabled: a?.buildColony == true) { await store.play(.buildColony(unitId: unit.id)) }
             if store.choosingGoto {
                 button("Cancel go to") { store.stopGoto() }
             } else {
-                button("Go to", enabled: a?.gotoTile == true) { store.startGoto() }
+                button(tr("gotoAction.name", "Go to"), enabled: a?.gotoTile == true) { store.startGoto() }
             }
-            if unit.isNaval { button("Europe") { await store.goToEurope() } }
+            if unit.isNaval { button(tr("europeAction.name", "Europe")) { await store.goToEurope() } }
             if unit.destinationId != nil || unit.state != "ACTIVE" {
-                button("Clear orders") { await store.play(.clearOrders(unitId: unit.id)) }
+                button(tr("clearOrdersAction.name", "Clear orders")) { await store.play(.clearOrders(unitId: unit.id)) }
             }
-            button("Disband") { await store.play(.disband(unitId: unit.id)) }
-            button("Send to") { store.sendingUnitId = unit.id }
+            button(tr("disbandUnitAction.name", "Disband")) { await store.play(.disband(unitId: unit.id)) }
+            button(tr("selectDestinationDialog.text", "Send to")) { store.sendingUnitId = unit.id }
             if unit.isCarrier { RouteMenu(unitId: unit.id).buttonStyle(.bordered) }
         }
     }
 
-    static let improvementNames = ["plow": "Plow", "road": "Road", "clearForest": "Clear forest"]
+    static var improvementNames: [String: String] {
+        ["plow": tr("plowAction.name", "Plow"), "road": tr("roadAction.name", "Road"),
+         "clearForest": tr("clearForestAction.name", "Clear forest")]
+    }
+
+    /// A unit's state after its moves, in FreeCol's words where it has
+    /// them; nothing for an active unit.
+    static func stateName(_ state: String) -> String {
+        switch state {
+        case "ACTIVE": ""
+        case "SENTRY": " · " + tr("sentry", "sentry")
+        case "FORTIFIED": " · " + tr("model.modifier.fortified.name", "fortified")
+        case "FORTIFYING": " · " + tr("fortifyAction.name", "fortifying")
+        default: " · " + state.lowercased()
+        }
+    }
 
     private func button(_ title: String, enabled: Bool = true, _ action: @escaping () async -> Void) -> some View {
         Button(title) { Task { await action() } }
@@ -335,7 +350,7 @@ struct DirectionPad: View {
                         } else {
                             Button { move(d) } label: { Image(systemName: icon).frame(width: 44, height: 44) }
                                 .buttonStyle(.bordered)
-                                .accessibilityLabel("Move \(d)")
+                                .accessibilityLabel(tr("moveAction.\(d).name", "Move \(d)"))
                         }
                     }
                 }
@@ -394,8 +409,8 @@ struct Dialogs: ViewModifier {
                 if q.choices.isEmpty {
                     TextField(q.suggestion.flatMap { Int($0) } != nil ? "Amount" : "Name", text: $name)
                         .onAppear { name = q.suggestion ?? "" }
-                    Button("OK") { store.answer(name) }
-                    Button("Cancel", role: .cancel) { store.dismissQuestion() }
+                    Button(tr("ok", "OK")) { store.answer(name) }
+                    Button(tr("cancel", "Cancel"), role: .cancel) { store.dismissQuestion() }
                 } else {
                     ForEach(q.choices, id: \.id) { c in
                         Button(c.label) { store.answer(c.id) }
@@ -418,11 +433,11 @@ struct Dialogs: ViewModifier {
                    presenting: store.requests.first) { r in
                 switch r {
                 case let .newLandName(_, suggestion, _), let .newRegionName(_, _, _, suggestion, _):
-                    TextField("Name", text: $name).onAppear { name = suggestion }
-                    Button("OK") { store.answer(r, .name(name)) }
+                    TextField(tr("name", "Name"), text: $name).onAppear { name = suggestion }
+                    Button(tr("ok", "OK")) { store.answer(r, .name(name)) }
                 case .firstContact:
-                    Button("Accept") { store.answer(r, .accept(true)) }
-                    Button("Refuse", role: .cancel) { store.answer(r, .accept(false)) }
+                    Button(tr("accept", "Accept")) { store.answer(r, .accept(true)) }
+                    Button(tr("reject", "Refuse"), role: .cancel) { store.answer(r, .accept(false)) }
                 case let .monarch(_, _, _, yes, no):
                     if let yes { Button(yes) { store.answer(r, .accept(true)) } }
                     Button(no, role: .cancel) { store.answer(r, .accept(false)) }
@@ -446,10 +461,10 @@ struct Dialogs: ViewModifier {
                     if goods.count > 1 && space > 1 {
                         Button("All that fits") { store.answer(r, .goods(Array(goods.prefix(space)))) }
                     }
-                    Button("None", role: .cancel) { store.answer(r, .goods([])) }
+                    Button(tr("none", "None"), role: .cancel) { store.answer(r, .goods([])) }
                 case .incite:
-                    Button("Yes") { store.answer(r, .accept(true)) }
-                    Button("No", role: .cancel) { store.answer(r, .accept(false)) }
+                    Button(tr("yes", "Yes")) { store.answer(r, .accept(true)) }
+                    Button(tr("no", "No"), role: .cancel) { store.answer(r, .accept(false)) }
                 case let .defeated(_, revenge, quit):
                     if let revenge { Button(revenge) { store.answer(r, .accept(true)) } }
                     // Java's confirm dialog's other choice; as the cancel
@@ -478,7 +493,7 @@ struct Dialogs: ViewModifier {
                    isPresented: binding(active && !sheetShown && store.question == nil && store.requests.isEmpty && !store.notices.isEmpty) {}) {
                 // Only OK takes a notice away: one hidden by a sheet
                 // shows again after it.
-                Button("OK") { if !store.notices.isEmpty { store.notices.removeFirst() } }
+                Button(tr("ok", "OK")) { if !store.notices.isEmpty { store.notices.removeFirst() } }
             }
     }
 
@@ -486,10 +501,10 @@ struct Dialogs: ViewModifier {
         switch store.requests.first {
         case let .newLandName(_, _, text)?, let .newRegionName(_, _, _, _, text)?: text
         case let .firstContact(_, _, _, title, _)?, let .monarch(_, title, _, _, _)?: title
-        case .chooseFather?: "Continental Congress"
-        case let .emigrate(count, _, _, _)?: count > 1 ? "Choose \(count) emigrants" : "Choose an emigrant"
+        case .chooseFather?: tr("chooseFoundingFatherDialog.title", "Continental Congress")
+        case let .emigrate(count, _, _, _)?: count > 1 ? "Choose \(count) emigrants" : tr("emigrationDialog.chooseImmigrant", "Choose an emigrant")
         case let .nativeDemand(_, _, _, _, title, _, _, _)?, let .loot(_, _, _, _, title)?: title
-        case .incite?: "Incite"
+        case .incite?: tr("missionarySettlement.incite", "Incite")
         case let .defeated(text, _, _)?: text.components(separatedBy: "\n\n").first ?? text
         case .nativeTrade?, .negotiation?, .victory?, nil: ""
         }
@@ -551,11 +566,11 @@ struct ZoomButtons: View {
         VStack(spacing: 0) {
             Button { store.zoomIn() } label: { Image(systemName: "plus").frame(width: 36, height: 36) }
                 .disabled(!store.canZoomIn)
-                .accessibilityLabel("Zoom in")
+                .accessibilityLabel(tr("zoomInAction.name", "Zoom in"))
             Divider().frame(width: 36)
             Button { store.zoomOut() } label: { Image(systemName: "minus").frame(width: 36, height: 36) }
                 .disabled(!store.canZoomOut)
-                .accessibilityLabel("Zoom out")
+                .accessibilityLabel(tr("zoomOutAction.name", "Zoom out"))
         }
         .buttonStyle(.borderless)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))

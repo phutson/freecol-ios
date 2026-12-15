@@ -35,7 +35,7 @@ struct TilePanelView: View {
                     LabeledContent(r.label, value: r.value)
                 }
                 if !panel.production.isEmpty {
-                    Section("Production") {
+                    Section(tr("report.labour.production", "Production")) {
                         ForEach(Array(panel.production.enumerated()), id: \.offset) { _, m in
                             HStack {
                                 GoodsIcon(typeId: m.goodsTypeId, images: images, size: 22)
@@ -48,7 +48,7 @@ struct TilePanelView: View {
             .navigationTitle(panel.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("OK") { store.tilePanel = nil } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("ok", "OK")) { store.tilePanel = nil } }
             }
         }
     }
@@ -80,7 +80,7 @@ struct SettlementPanelView: View {
             .navigationTitle(panel.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("OK") { store.settlementPanel = nil } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("ok", "OK")) { store.settlementPanel = nil } }
             }
         }
     }
@@ -89,7 +89,7 @@ struct SettlementPanelView: View {
         HStack {
             if let id = w.goodsTypeId { GoodsIcon(typeId: id, images: images, size: 22) }
             VStack(alignment: .leading) {
-                Text(w.text.isEmpty ? "Unknown" : w.text)
+                Text(w.text.isEmpty ? tr("unknown", "Unknown") : w.text)
                 if let tip = w.tip { Text(tip).font(.caption).foregroundStyle(.secondary) }
             }
         }

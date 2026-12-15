@@ -166,6 +166,30 @@ final class GameStore {
 
     var hasGame: Bool { engine != nil }
 
+    // MARK: Language
+
+    /// Counts changes of the language of the app's own text; the setup
+    /// screen is rebuilt on each.
+    private(set) var languageVersion = 0
+
+    /// Load the strings for the app's own text (the global messages,
+    /// which tr reads; each game has its own).  Until loaded, the text
+    /// is English.
+    func loadLanguage() async {
+        guard let data = Self.dataDirectory else { return }
+        let bundle = await Task.detached(priority: .userInitiated) { try? GameStore.messages(data) }.value
+        if let bundle { Messages.bundle = bundle }
+        languageVersion += 1
+    }
+
+    /// Choose the language (an id, or Languages.automatic).  It applies
+    /// at once to the setup screen, and to games started or loaded
+    /// after.
+    func setLanguage(_ id: String) async {
+        AppLanguage.setting = id
+        await loadLanguage()
+    }
+
     /// The sounds and music; the opening music plays at the setup screen.
     private(set) var audio: GameAudio?
 
@@ -778,11 +802,11 @@ final class GameStore {
         await play(.goTo(unitId: id, destination: .europe))
     }
 
-    /// The English strings, with the rules' own.
+    /// The strings in the game's language, with the rules' own.
     nonisolated static func messages(_ data: URL) throws -> MessageBundle {
         let strings = data.appendingPathComponent("strings")
         let numberRules = try NumberRules(data: Data(contentsOf: strings.appendingPathComponent("plurals.xml")))
-        return MessageBundle.load(directory: strings, languageId: "en_US", numberRules: numberRules,
+        return MessageBundle.load(directory: strings, languageId: AppLanguage.id(data), numberRules: numberRules,
                                   rulesDirectories: ["classic", "freecol"].map {
                                       data.appendingPathComponent("rules/" + $0)
                                   })

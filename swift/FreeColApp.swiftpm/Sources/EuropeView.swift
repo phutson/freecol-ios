@@ -64,16 +64,16 @@ struct EuropeView: View {
                     docks
                     market
                     recruit
-                    offers("Train", europe.train)
-                    offers("Buy", europe.purchase)
+                    offers(tr("train", "Train"), europe.train)
+                    offers(tr("tradeProposition.toBuy", "Buy"), europe.purchase)
                     atSea
                 }
                 .padding()
             }
-            .navigationTitle("Europe · \(europe.gold) gold")
+            .navigationTitle("\(tr("europeAction.name", "Europe")) · \(europe.gold) \(tr("gold", "gold"))")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Close") { store.closeEurope() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("close", "Close")) { store.closeEurope() } }
             }
             .allowsHitTesting(!store.busy)
             .disabled(store.showsBusy)
@@ -82,11 +82,11 @@ struct EuropeView: View {
 
     private var inPort: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("In port").font(.headline)
+            Text(tr("inPort", "In port")).font(.headline)
             if europe.carriers.isEmpty { Text("No ships").foregroundStyle(.secondary) }
             ForEach(europe.carriers, id: \.id) { c in
                 ShipCard(shipId: c.id, goods: c.goods, unitIds: c.unitIds, snapshot: snapshot, images: images) {
-                    Button("Unload") { Task { await store.play(.unloadAll(carrierId: c.id)) } }
+                    Button(tr("unload", "Unload")) { Task { await store.play(.unloadAll(carrierId: c.id)) } }
                     DestinationMenu(title: "Sail to", destinations: store.destinations[c.id] ?? []) { id in
                         Task { await store.play(.sail(carrierId: c.id, destinationId: id)) }
                     }
@@ -97,7 +97,7 @@ struct EuropeView: View {
 
     private var docks: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Docks").font(.headline)
+            Text(tr("docks", "Docks")).font(.headline)
             FlowLayout {
                 ForEach(europe.docks, id: \.self) { id in
                     UnitIcon(unitId: id, snapshot: snapshot, images: images)
@@ -147,7 +147,7 @@ struct EuropeView: View {
                             }
                         }
                         if !g.canTrade {
-                            Button("Pay arrears (\(g.arrears))") {
+                            Button("\(tr("payArrears", "Pay arrears")) (\(g.arrears))") {
                                 Task { await store.play(.payArrears(goodsTypeId: g.typeId)) }
                             }
                         }
@@ -167,7 +167,13 @@ struct EuropeView: View {
 
     private var recruit: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Recruit · \(europe.recruitPrice) gold, or free in \(europe.recruitTurns) turns").font(.headline)
+            Text(tr("recruit", "Recruit")).font(.headline)
+            // Java's recruit panel: the price, and the turns until one
+            // comes free.
+            Text(tr("recruitPanel.clickOn", ["%money%": String(europe.recruitPrice),
+                                              "%number%": String(europe.recruitTurns)],
+                    "Recruit for %money% gold, or free in %number% turns."))
+                .font(.caption).foregroundStyle(.secondary)
             HStack {
                 ForEach(Array(europe.recruitables.enumerated()), id: \.offset) { i, r in
                     Button(r.label) { Task { await store.play(.recruit(index: i)) } }
@@ -195,10 +201,10 @@ struct EuropeView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("At sea").font(.headline)
             HStack {
-                Text("To Europe:")
+                Text(tr("sailingToEurope", "To Europe:"))
                 ForEach(europe.toEurope, id: \.self) { UnitIcon(unitId: $0, snapshot: snapshot, images: images) }
                 Spacer()
-                Text("To America:")
+                Text(tr("sailingToAmerica", "To America:"))
                 ForEach(europe.toAmerica, id: \.self) { UnitIcon(unitId: $0, snapshot: snapshot, images: images) }
             }
         }
@@ -232,7 +238,7 @@ struct ShipCard<Buttons: View>: View {
                         .accessibilityElement(children: .combine)
                         .draggable(Drag.goods(g.typeId, g.amount, from: shipId).text)
                         .contextMenu {
-                            Button(colony == nil ? "Sell" : "Unload") {
+                            Button(colony == nil ? tr("tradeProposition.toSell", "Sell") : tr("unload", "Unload")) {
                                 Task { await store.play(.unload(goodsTypeId: g.typeId, amount: g.amount, carrierId: shipId)) }
                             }
                         }
@@ -244,7 +250,7 @@ struct ShipCard<Buttons: View>: View {
                                 if let colony {
                                     ColonyUnitMenu(colony: colony, unitId: id).environment(store)
                                 } else {
-                                    Button("Leave the ship") { Task { await store.play(.leaveShip(unitId: id)) } }
+                                    Button(tr("leaveShip", "Leave the ship")) { Task { await store.play(.leaveShip(unitId: id)) } }
                                 }
                             }
                     }

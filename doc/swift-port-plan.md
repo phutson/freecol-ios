@@ -3237,6 +3237,57 @@ trade at settlements).
 - **Not shown:** trade route problems are written with the message's
   text, without its values (the goods named in "always present").
 
+### Status: translations
+
+- **What Java does:** a language option (automatic, or one of the
+  languages there are message files for), read when the client
+  starts.  Automatic takes the default locale as it is, so Italian in
+  the United States (it_US) finds no file, FreeCol's Italian being
+  it_IT.
+- **Engine:** `Languages` (FreeColCore) lists the languages as Java's
+  getLanguageIdList does (60: English for the base file, none for qqq),
+  names each in itself (with Java's own names for arz, hsb, nds, pms and
+  be-tarask), and picks the best for the device's languages: the
+  language with its region if there is a file for it, else the language
+  alone, else any file for the language (it-US gives it_IT, pt gives
+  pt_BR, es-MX es_ES).  Chinese goes by script (zh-hant, zh_CN), Serbian
+  to sr-ec, Belarusian to be-tarask, Norwegian to nb_NO.  English if
+  nothing matches.  `MessageBundle.load` already loaded any language.
+- **App:** a Language picker on the setup screen ("Autodetect Language"
+  or a language); it applies at once to the setup screen and to games
+  started or loaded after.  Games, the setup choices and the app's own
+  text all use it.
+- **The app's own text:** the words the app writes itself (buttons,
+  menus, titles, labels) now come from FreeCol's strings wherever Java
+  has the same words: about 220 places, using 137 of its keys: the action names (End Turn,
+  Fortify, Build/Join Colony, the moves), the menus, the report names,
+  the colony panel's labels, Java's recruit text, the destination
+  dialog, the trade route panel, and so on.  `tr(key, english)` gives
+  FreeCol's text, or the English if FreeCol has no such key; a key a
+  language lacks falls back to the English file, as in Java.
+- **Still English:** phrases with no counterpart in FreeCol's strings,
+  about 40: "Save these settings…", "Import from Files…", "Play the
+  sample game", "Sound…" and "Turn all sound off", "Market", "No
+  ships", "Sail to", "At sea", "Work in", "Work on", "Put outside the
+  colony", "Board …", "Load onto …", "Add units", "Forces", "No messages
+  this turn", "No high scores yet", "Tap where to go", "All that fits",
+  the emigrant choice for more than one, "being moved" (VoiceOver) and
+  the error messages.  Translating these would need new strings in each
+  language.
+- **From FreeCol's translations:** some keys are missing in some
+  languages (Japanese has no "Build Queue"), so English shows, as in
+  Java.  Some Japanese unit names are a plural with one unlabelled
+  choice (`{{plural:%number%|ベテラン開拓者}}`), which Java's Messages
+  drops, so those units have no name, as in Java.
+- **Checked:** `LanguagesTests` (the list, the choice for 20 device
+  settings, the names, and loading German and Italian).  In the iPad
+  simulator: the setup screen, the game screen and its menu, the
+  reports and a colony in German and in Japanese; the picker lists the
+  languages in their own scripts.  The Mac app builds.
+- **Not done:** right-to-left layout for Arabic, Persian and Hebrew
+  (the text is right to left, the layout is not, as in Java); the
+  Mac menu bar's own items (Quit, Window) follow the system language.
+
 ### Status: speed on large maps (the engine)
 
 - **Measured** with `LargeMapTiming` (run only with `FREECOL_TIMING=1`;

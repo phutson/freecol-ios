@@ -46,7 +46,7 @@ struct VictoryView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical)
                     }
-                    Section("High scores") {
+                    Section(tr("reportHighScoresAction.name", "High scores")) {
                         Text(highScoreText).font(.headline)
                     }
                     HighScoresList(scores: scores)

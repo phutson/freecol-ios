@@ -261,9 +261,9 @@ struct SpiedColonySheet: View {
             List {
                 Section {
                     Text("\(colony.unitCount) colonists, \(colony.sonsOfLiberty)% for liberty")
-                    if let building = colony.building { Text("Building: \(building)") }
+                    if let building = colony.building { Text(tr("buildQueuePanel.currentlyBuilding", ["%buildable%": building], "Building: %buildable%")) }
                 }
-                Section("Buildings") {
+                Section(tr("buildQueuePanel.buildings", "Buildings")) {
                     ForEach(Array(colony.buildings.enumerated()), id: \.offset) { _, b in
                         HStack {
                             Text(b.name)
@@ -272,7 +272,7 @@ struct SpiedColonySheet: View {
                         }
                     }
                 }
-                Section("Warehouse") {
+                Section(tr("colonyPanel.warehouse", "Warehouse")) {
                     ForEach(colony.warehouse, id: \.typeId) { g in
                         HStack {
                             Text(g.typeId.split(separator: ".").last.map(String.init) ?? g.typeId)
@@ -315,13 +315,13 @@ struct TradeRoutesView: View {
                     }
                 }
             }
-            .navigationTitle("Trade routes")
+            .navigationTitle(tr("tradeRouteAction.name", "Trade routes"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("New") { Task { await store.changeRoutes(.newTradeRoute) } }
+                    Button(tr("newAction.name", "New")) { Task { await store.changeRoutes(.newTradeRoute) } }
                 }
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { store.closeRoutes() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("close", "Done")) { store.closeRoutes() } }
             }
         }
     }
@@ -335,7 +335,7 @@ struct TradeRouteEditor: View {
 
     var body: some View {
         Form {
-            TextField("Name", text: $route.name)
+            TextField(tr("tradeRouteInputPanel.nameLabel", "Name"), text: $route.name)
             ForEach(Array(route.stops.indices), id: \.self) { i in
                 Section(route.stops[i].locationName) {
                     ForEach(Array(screen.goodsIds.enumerated()), id: \.offset) { g, id in
@@ -343,16 +343,16 @@ struct TradeRouteEditor: View {
                             if on { route.stops[i].cargo.append(id) } else { route.stops[i].cargo.removeAll { $0 == id } }
                         }))
                     }
-                    Button("Remove stop", role: .destructive) { route.stops.remove(at: i) }
+                    Button(tr("tradeRouteInputPanel.removeStop", "Remove stop"), role: .destructive) { route.stops.remove(at: i) }
                 }
             }
-            Menu("Add a stop") {
+            Menu(tr("tradeRouteInputPanel.addStop", "Add a stop")) {
                 ForEach(screen.locations, id: \.locationId) { l in Button(l.locationName) { route.stops.append(l) } }
             }
         }
         .navigationTitle(route.name)
         .toolbar {
-            Button("Save") {
+            Button(tr("save", "Save")) {
                 Task {
                     await store.changeRoutes(.updateTradeRoute(route))
                     dismiss()
@@ -373,7 +373,7 @@ struct RouteMenu: View {
             ForEach(routes) { r in
                 Button(r.name) { Task { await store.play(.assignTradeRoute(unitId: unitId, routeId: r.id)) } }
             }
-            Button("None") { Task { await store.play(.assignTradeRoute(unitId: unitId, routeId: nil)) } }
+            Button(tr("none", "None")) { Task { await store.play(.assignTradeRoute(unitId: unitId, routeId: nil)) } }
         }
         .task(id: unitId) { routes = await store.routeList() }
     }
@@ -390,11 +390,11 @@ struct DestinationSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                CheckRow(title: "Only my colonies", isOn: $onlyMine)
-                Picker("Sort by", selection: $order) {
-                    Text("Owner").tag(DestinationOrder.owner)
-                    Text("Name").tag(DestinationOrder.name)
-                    Text("Distance").tag(DestinationOrder.distance)
+                CheckRow(title: tr("selectDestinationDialog.onlyMyColonies", "Only my colonies"), isOn: $onlyMine)
+                Picker(tr("model.option.colonyComparator.name", "Sort by"), selection: $order) {
+                    Text(tr("selectDestinationDialog.sortByOwner", "Owner")).tag(DestinationOrder.owner)
+                    Text(tr("selectDestinationDialog.sortByName", "Name")).tag(DestinationOrder.name)
+                    Text(tr("selectDestinationDialog.sortByDistance", "Distance")).tag(DestinationOrder.distance)
                 }
                 ForEach(list.filter { !onlyMine || $0.isOwn }, id: \.id) { d in
                     Button(d.text) {
@@ -403,10 +403,10 @@ struct DestinationSheet: View {
                     }
                 }
             }
-            .navigationTitle("Send to")
+            .navigationTitle(tr("selectDestinationDialog.text", "Send to"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { store.sendingUnitId = nil } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("cancel", "Cancel")) { store.sendingUnitId = nil } }
             }
         }
         .task(id: order) { list = await store.destinations(unitId, order: order) }
@@ -446,7 +446,7 @@ struct TileMenuSheet: View {
             .navigationTitle(menu.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { store.closeTileMenu() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("cancel", "Cancel")) { store.closeTileMenu() } }
             }
         }
         .presentationDetents([.medium, .large])

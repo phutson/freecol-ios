@@ -28,9 +28,16 @@ struct ReportsView: View {
     @State private var produced: ProductionReport?
     @State private var chosen = Set<String>()
 
-    static let titles = ["Congress", "Religion", "Military", "Naval", "Cargo", "Colonies", "Labour", "Trade",
-                         "Production", "Requirements", "Education", "Natives", "Foreign affairs", "Exploration",
-                         "History", "Turn report", "High scores"]
+    static let englishTitles = ["Congress", "Religion", "Military", "Naval", "Cargo", "Colonies", "Labour", "Trade",
+                                "Production", "Requirements", "Education", "Natives", "Foreign affairs",
+                                "Exploration", "History", "Turn report", "High scores"]
+    /// Java's names for the reports (its report actions).
+    static let titleKeys = ["Congress", "Religion", "Military", "Naval", "Cargo", "Colony", "Labour", "Trade",
+                            "Production", "Requirements", "Education", "Indian", "Foreign", "Exploration",
+                            "History", "Turn", "HighScores"].map { "report\($0)Action.name" }
+    static var titles: [String] {
+        zip(titleKeys, englishTitles).map { tr($0, $1) }
+    }
 
     /// Java's keys for the reports (FreeColMessages.properties,
     /// "report*Action.accelerator"), by tab: the function keys, some
@@ -64,17 +71,17 @@ struct ReportsView: View {
                 default: HighScoresList(scores: reports.highScores)
                 }
             }
-            .navigationTitle("Reports")
+            .navigationTitle(tr("menuBar.report", "Reports"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Picker("Report", selection: Binding(get: { store.reportsTab },
+                    Picker(tr("menuBar.report", "Report"), selection: Binding(get: { store.reportsTab },
                                                         set: { store.reportsTab = $0 })) {
                         ForEach(Array(Self.titles.enumerated()), id: \.offset) { i, t in Text(t).tag(i) }
                     }
                     .pickerStyle(.menu)
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { store.closeReports() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("close", "Done")) { store.closeReports() } }
             }
         }
     }
@@ -113,15 +120,15 @@ struct ReportsView: View {
 
     @ViewBuilder private var congress: some View {
         let c = reports.congress
-        Section("Recruiting") {
+        Section(tr("report.continentalCongress.recruiting", "Recruiting")) {
             if let name = c.currentName {
                 Text(name).font(.headline)
                 ProgressView(value: Double(min(c.liberty, c.cost)), total: Double(max(c.cost, 1))) {
-                    Text("Liberty \(c.liberty) of \(c.cost)"
-                         + c.production.map { " (+\($0.amount) a turn)" }.joined())
+                    Text("\(tr("model.modifier.liberty.name", "Liberty")) \(c.liberty)/\(c.cost)"
+                         + c.production.map { " (+\($0.amount))" }.joined())
                 }
             } else {
-                Text("None")
+                Text(tr("none", "None"))
             }
         }
         ForEach(Array(Set(c.fathers.map(\.typeName))).sorted(), id: \.self) { type in
@@ -130,7 +137,7 @@ struct ReportsView: View {
                     HStack {
                         Text(f.name)
                         Spacer()
-                        Text(f.state == "available" ? "" : f.state == "recruiting" ? "Recruiting" : f.state)
+                        Text(f.state == "available" ? "" : f.state == "recruiting" ? tr("report.continentalCongress.recruiting", "Recruiting") : f.state)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -142,7 +149,7 @@ struct ReportsView: View {
         ForEach(reports.religion, id: \.typeId) { r in
             Section {
                 ProgressView(value: Double(min(r.immigration, r.required)), total: Double(max(r.required, 1))) {
-                    Text("Immigration \(r.immigration) of \(r.required) (+\(r.production) a turn)")
+                    Text("\(tr("model.modifier.immigration.name", "Immigration")) \(r.immigration)/\(r.required) (+\(r.production))")
                 }
                 ForEach(r.colonies, id: \.colonyId) { c in
                     Text(snapshot.colony(c.colonyId)?.name ?? c.colonyId)
@@ -158,7 +165,7 @@ struct ReportsView: View {
             }
         }
         if !report.ref.isEmpty {
-            Section("Royal Expeditionary Force") {
+            Section(tr("model.nationType.ref.name", "Royal Expeditionary Force")) {
                 ForEach(Array(report.ref.enumerated()), id: \.offset) { _, f in
                     Text("\(f.number) × \(f.typeName) (\(f.roleName))")
                 }
@@ -166,7 +173,7 @@ struct ReportsView: View {
         }
         ForEach(Array(report.places.enumerated()), id: \.offset) { _, p in
             Section(p.name) {
-                if p.unitIds.isEmpty { Text("None").foregroundStyle(.secondary) }
+                if p.unitIds.isEmpty { Text(tr("none", "None")).foregroundStyle(.secondary) }
                 ForEach(p.unitIds, id: \.self) { Text(snapshot.unit($0)?.label ?? $0) }
             }
         }
@@ -185,9 +192,9 @@ struct ReportsView: View {
     @ViewBuilder private var colonies: some View {
         ForEach(reports.colonies, id: \.id) { c in
             Section(c.name) {
-                if let b = c.building { row("Building", b) }
-                row("Colonists", String(c.colonistIds.count))
-                if !c.outsideIds.isEmpty { row("Outside", String(c.outsideIds.count)) }
+                if let b = c.building { row(tr("building", "Building"), b) }
+                row(tr("colonists", "Colonists"), String(c.colonistIds.count))
+                if !c.outsideIds.isEmpty { row(tr("colonyPanel.outsideColony", "Outside"), String(c.outsideIds.count)) }
                 ForEach(c.goods, id: \.typeId) { g in
                     row(goodsName(g.typeId), "\(g.stock) (\(g.net >= 0 ? "+" : "")\(g.net), up to \(g.maximum))")
                 }
@@ -207,7 +214,7 @@ struct ReportsView: View {
 
     @ViewBuilder private var trade: some View {
         let t = reports.trade
-        Section("Goods") {
+        Section(tr("goods", "Goods")) {
             ForEach(Array(t.goodsTypeIds.enumerated()), id: \.offset) { i, id in
                 row(goodsName(id), "sold \(t.sold[i]), \(t.afterTaxes[i]) gold, cargo \(t.cargo[i]), "
                     + "total \(t.total[i]) (\(t.delta[i] >= 0 ? "+" : "")\(t.delta[i]))")
@@ -229,7 +236,7 @@ struct ReportsView: View {
     }
 
     @ViewBuilder private var production: some View {
-        Section("Goods to show") {
+        Section(tr("report.production.selectGoods", "Goods to show")) {
             ForEach(reports.productionGoods, id: \.id) { g in
                 CheckRow(title: g.name, isOn: Binding(get: { chosen.contains(g.id) }, set: { on in
                     if on { chosen.insert(g.id) } else { chosen.remove(g.id) }
@@ -260,7 +267,7 @@ struct ReportsView: View {
     @ViewBuilder private var education: some View {
         ForEach(Array(reports.education.enumerated()), id: \.offset) { _, s in
             Section("\(s.colonyName): \(s.buildingName)") {
-                ForEach(s.teacherIds, id: \.self) { row(snapshot.unit($0)?.label ?? $0, "Teacher") }
+                ForEach(s.teacherIds, id: \.self) { row(snapshot.unit($0)?.label ?? $0, tr("report.labour.teacher", "Teacher")) }
                 ForEach(Array(s.students.enumerated()), id: \.offset) { _, st in
                     row(snapshot.unit(st.unitId)?.label ?? st.unitId, st.learning)
                 }
@@ -271,9 +278,9 @@ struct ReportsView: View {
     @ViewBuilder private var natives: some View {
         ForEach(reports.natives, id: \.nation) { n in
             Section(n.nation) {
-                row("Chieftain", n.chieftain)
+                row(tr("report.indian.chieftain", "Chieftain"), n.chieftain)
                 row(n.settlementType, n.numberOfSettlements)
-                row("Tension", n.tension)
+                row(tr("report.indian.tension", "Tension"), n.tension)
                 ForEach(n.settlements, id: \.id) { s in
                     VStack(alignment: .leading) {
                         row(s.name, s.alarm)
@@ -288,15 +295,15 @@ struct ReportsView: View {
     @ViewBuilder private var foreign: some View {
         ForEach(reports.foreign, id: \.country) { f in
             Section(f.country) {
-                row("Stance", f.stance)
-                row("Colonies", String(f.settlements))
-                row("Units", String(f.units))
-                row("Military strength", String(f.military))
-                row("Naval strength", String(f.naval))
-                row("Gold", String(f.gold))
-                if let n = f.fathers { row("Founding fathers", String(n)) }
-                if let n = f.tax { row("Tax", "\(n)%") }
-                if let n = f.sonsOfLiberty { row("Sons of Liberty", "\(n)%") }
+                row(tr("report.foreignAffair.stance", "Stance"), f.stance)
+                row(tr("report.foreignAffair.numberOfColonies", "Colonies"), String(f.settlements))
+                row(tr("units", "Units"), String(f.units))
+                row(tr("report.foreignAffair.militaryStrength", "Military strength"), String(f.military))
+                row(tr("report.foreignAffair.navalStrength", "Naval strength"), String(f.naval))
+                row(tr("gold", "Gold"), String(f.gold))
+                if let n = f.fathers { row(tr("report.foreignAffair.congress", "Founding fathers"), String(n)) }
+                if let n = f.tax { row(tr("tax", "Tax"), "\(n)%") }
+                if let n = f.sonsOfLiberty { row(tr("report.foreignAffair.sonsOfLiberty", "Sons of Liberty"), "\(n)%") }
             }
         }
     }
@@ -337,7 +344,7 @@ struct HighScoresList: View {
                 ForEach(Array(s.lines.enumerated()), id: \.offset) { _, l in
                     LabeledContent(l.label, value: l.value)
                 }
-                LabeledContent("Retired:", value: Date(timeIntervalSince1970: Double(s.date) / 1000)
+                LabeledContent(tr("report.highScores.retired", "Retired:"), value: Date(timeIntervalSince1970: Double(s.date) / 1000)
                     .formatted(date: .abbreviated, time: .shortened))
             } header: {
                 HStack {
@@ -360,13 +367,13 @@ struct RetiredView: View {
     var body: some View {
         NavigationStack {
             List {
-                Text(earned ? "You achieved a new high score!" : "You did not exceed the current high score.")
+                Text(earned ? tr("highscores.yes", "You achieved a new high score!") : tr("highscores.no", "You did not exceed the current high score."))
                     .font(.headline)
                 HighScoresList(scores: scores)
             }
-            .navigationTitle("High scores")
+            .navigationTitle(tr("reportHighScoresAction.name", "High scores"))
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { store.closeRetired() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("close", "Done")) { store.closeRetired() } }
             }
         }
     }

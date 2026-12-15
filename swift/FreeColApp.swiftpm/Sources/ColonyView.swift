@@ -56,7 +56,7 @@ struct ColonyView: View {
             .navigationTitle(colony.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Close") { store.closeColony() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("close", "Close")) { store.closeColony() } }
             }
             .sheet(isPresented: $editingQueue) {
                 BuildQueueView(colonyId: colony.id).environment(store)
@@ -71,10 +71,10 @@ struct ColonyView: View {
         let royalists = colony.unitCount - colony.rebels
         let growth = colony.sizeChange == 0 ? "" : " (\(colony.sizeChange >= 10 ? "many" : String(colony.sizeChange)))"
         return HStack(spacing: 24) {
-            Label("Rebels \(colony.rebels) · \(colony.sonsOfLiberty)%", systemImage: "flag")
-            Label("Royalists \(royalists) · \(100 - colony.sonsOfLiberty)%", systemImage: "crown")
-            Text("Population \(colony.unitCount)")
-            Text("Bonus \(colony.bonus > 0 ? "+" : "")\(colony.bonus)\(growth)")
+            Label(tr("colonyPanel.rebelLabel", ["%number%": String(colony.rebels)], "Rebels %number%") + " · \(colony.sonsOfLiberty)%", systemImage: "flag")
+            Label(tr("colonyPanel.royalistLabel", ["%number%": String(royalists)], "Royalists %number%") + " · \(100 - colony.sonsOfLiberty)%", systemImage: "crown")
+            Text(tr("colonyPanel.populationLabel", ["%number%": String(colony.unitCount)], "Population %number%"))
+            Text(tr("colonyPanel.bonusLabel", ["%number%": (colony.bonus > 0 ? "+" : "") + String(colony.bonus), "%extra%": growth], "Bonus %number%%extra%"))
         }
         .font(.callout)
     }
@@ -84,9 +84,9 @@ struct ColonyView: View {
     private var construction: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Building").font(.headline)
+                Text(tr("building", "Building")).font(.headline)
                 Spacer()
-                Button("Build queue") { editingQueue = true }.buttonStyle(.bordered)
+                Button(tr("colonyPanel.buildQueue", "Build queue")) { editingQueue = true }.buttonStyle(.bordered)
             }
             if colony.building != nil {
                 Text(colony.queueNames.first ?? "")
@@ -99,10 +99,10 @@ struct ColonyView: View {
                     }
                 }
             } else {
-                Text("Nothing").foregroundStyle(.secondary)
+                Text(tr("nothing", "Nothing")).foregroundStyle(.secondary)
             }
             if colony.queueNames.count > 1 {
-                Text("Then: " + colony.queueNames.dropFirst().joined(separator: ", "))
+                Text("→ " + colony.queueNames.dropFirst().joined(separator: ", "))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -112,7 +112,7 @@ struct ColonyView: View {
     /// The net production of what changes.
     private var netProduction: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Production").font(.headline)
+            Text(tr("report.labour.production", "Production")).font(.headline)
             FlowLayout {
                 ForEach(colony.net, id: \.typeId) { g in
                     HStack(spacing: 2) {
@@ -128,7 +128,7 @@ struct ColonyView: View {
     /// The buildings, in the panel's order, each taking colonists.
     private var buildings: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Buildings").font(.headline)
+            Text(tr("buildQueuePanel.buildings", "Buildings")).font(.headline)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 8)], spacing: 8) {
                 ForEach(colony.buildings.filter { $0.id != nil }, id: \.id) { b in
                     BuildingCard(colony: colony, building: b, snapshot: snapshot, images: images)
@@ -146,7 +146,7 @@ struct ColonyView: View {
     /// cargo.
     private var outside: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Outside the colony").font(.headline)
+            Text(tr("colonyPanel.outsideColony", "Outside the colony")).font(.headline)
             HStack {
                 ForEach(colony.outsideUnitIds, id: \.self) { id in
                     UnitIcon(unitId: id, snapshot: snapshot, images: images)
@@ -166,7 +166,7 @@ struct ColonyView: View {
                 if let ship = snapshot.unit(id) {
                     ShipCard(shipId: id, goods: ship.goods, unitIds: ship.carriedUnitIds, snapshot: snapshot,
                              images: images, colony: colony) {
-                        Button("Unload") { Task { await store.play(.unloadAll(carrierId: id)) } }
+                        Button(tr("unload", "Unload")) { Task { await store.play(.unloadAll(carrierId: id)) } }
                     }
                 }
             }
@@ -176,7 +176,7 @@ struct ColonyView: View {
     /// The goods held, red over the warehouse's capacity.
     private var warehouse: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Warehouse (holds \(colony.warehouseCapacity))").font(.headline)
+            Text("\(tr("colonyPanel.warehouse", "Warehouse")) (\(colony.warehouseCapacity))").font(.headline)
             FlowLayout {
                 ForEach(colony.warehouse, id: \.typeId) { g in
                     VStack(spacing: 2) {
@@ -375,7 +375,7 @@ struct UnitIcon: View {
             }
         }
         .frame(width: size, height: size)
-        .accessibilityLabel(snapshot.unit(unitId)?.label ?? "Unit")
+        .accessibilityLabel(snapshot.unit(unitId)?.label ?? tr("model.tradeItem.unit.name", "Unit"))
     }
 }
 
@@ -421,8 +421,8 @@ struct BuildQueueView: View {
         NavigationStack {
             if let colony = store.colony, colony.id == colonyId {
                 List {
-                    Section("Queue") {
-                        if colony.queue.isEmpty { Text("Nothing").foregroundStyle(.secondary) }
+                    Section(tr("buildQueuePanel.buildQueue", "Queue")) {
+                        if colony.queue.isEmpty { Text(tr("nothing", "Nothing")).foregroundStyle(.secondary) }
                         ForEach(Array(colony.queueNames.enumerated()), id: \.offset) { _, name in
                             Text(name)
                         }
@@ -437,14 +437,14 @@ struct BuildQueueView: View {
                             set(colony, q)
                         }
                     }
-                    choices("Buildings", colony.buildingChoices, colony)
-                    choices("Units", colony.unitChoices, colony)
+                    choices(tr("buildQueuePanel.buildings", "Buildings"), colony.buildingChoices, colony)
+                    choices(tr("buildQueuePanel.units", "Units"), colony.unitChoices, colony)
                 }
                 .toolbar {
                     EditButton()
-                    Button("Done") { dismiss() }
+                    Button(tr("close", "Done")) { dismiss() }
                 }
-                .navigationTitle("Build queue")
+                .navigationTitle(tr("buildQueuePanel.buildQueue", "Build queue"))
             }
         }
         .allowsHitTesting(!store.busy)

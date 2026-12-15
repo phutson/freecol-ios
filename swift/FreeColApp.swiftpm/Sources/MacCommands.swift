@@ -33,49 +33,49 @@ struct GameCommands: Commands {
     var body: some Commands {
         // Java's New starts a new game, not another window onto this one.
         CommandGroup(replacing: .newItem) {
-            Button("New Game…") { store.stopGamePrompt = true }
+            Button(tr("newAction.name", "New Game") + "…") { store.stopGamePrompt = true }
                 .keyboardShortcut("n")
                 .disabled(!store.hasGame || store.busy)
         }
         CommandGroup(after: .saveItem) {
-            Button("Save Game…") { store.savePrompt = true }
+            Button(tr("saveAction.name", "Save Game") + "…") { store.savePrompt = true }
                 .keyboardShortcut("s")
                 .disabled(!store.hasGame)
         }
         // Java's keys: + and - typed.
-        CommandMenu("Map") {
-            Button("Zoom In") { store.zoomIn() }
+        CommandMenu(tr("menuBar.view", "Map")) {
+            Button(tr("zoomInAction.name", "Zoom In")) { store.zoomIn() }
                 .keyboardShortcut("+", modifiers: [])
                 .disabled(!store.hasGame || !store.canZoomIn)
-            Button("Zoom Out") { store.zoomOut() }
+            Button(tr("zoomOutAction.name", "Zoom Out")) { store.zoomOut() }
                 .keyboardShortcut("-", modifiers: [])
                 .disabled(!store.hasGame || !store.canZoomOut)
             Button("Actual Size") { store.mapZoom = MapZoom.initial }
                 .keyboardShortcut("0", modifiers: [])
                 .disabled(!store.hasGame)
         }
-        CommandMenu("Game") {
+        CommandMenu(tr("menuBar.game", "Game")) {
             // Java's key is Return alone, too easily pressed by accident.
-            play("End Turn", .endTurn, key: .return, modifiers: .command)
-            play("Wait", .wait, key: "w")
-            Button("Execute Go-to Orders") { Task { await store.play(.executeGotoOrders) } }
+            play(tr("endTurnAction.name", "End Turn"), .endTurn, key: .return, modifiers: .command)
+            play(tr("waitAction.name", "Wait"), .wait, key: "w")
+            Button(tr("executeGotoOrdersAction.name", "Execute Go-to Orders")) { Task { await store.play(.executeGotoOrders) } }
                 .keyboardShortcut("o", modifiers: [])
                 .disabled(!store.hasGame || store.busy)
             Divider()
-            Button("Europe") { Task { await store.openEurope() } }
+            Button(tr("europeAction.name", "Europe")) { Task { await store.openEurope() } }
                 .keyboardShortcut("e", modifiers: [])
                 .disabled(store.snapshot?.europe == nil || store.busy)
-            Button("Trade Routes") { Task { await store.openRoutes() } }
+            Button(tr("tradeRouteAction.name", "Trade Routes")) { Task { await store.openRoutes() } }
                 .keyboardShortcut("t", modifiers: [])
                 .disabled(!store.hasGame || store.busy)
             Divider()
             Button("Sound…") { store.soundSettingsShown = true }
             Divider()
-            Button("Retire…") { store.retirePrompt = true }
+            Button(tr("retireAction.name", "Retire") + "…") { store.retirePrompt = true }
                 .disabled(!store.hasGame || store.busy)
         }
         // Java's keys: the function keys, some with Shift.
-        CommandMenu("Reports") {
+        CommandMenu(tr("menuBar.report", "Reports")) {
             ForEach(Array(ReportsView.titles.enumerated()), id: \.offset) { i, title in
                 let button = Button(title) { Task { await store.openReports(at: i) } }
                     .disabled(!store.hasGame || store.busy)
@@ -86,36 +86,36 @@ struct GameCommands: Commands {
                 }
             }
         }
-        CommandMenu("Unit") {
-            unit("Done", key: " ") { .skip(unitId: $0) }
-            unit("Sentry", key: "s") { .changeState(unitId: $0, state: "SENTRY") }
-            unit("Fortify", key: "f", enabled: store.actions?.fortify == true) {
+        CommandMenu(tr("menuBar.orders", "Unit")) {
+            unit(tr("skipUnitAction.name", "Done"), key: " ") { .skip(unitId: $0) }
+            unit(tr("sentryAction.name", "Sentry"), key: "s") { .changeState(unitId: $0, state: "SENTRY") }
+            unit(tr("fortifyAction.name", "Fortify"), key: "f", enabled: store.actions?.fortify == true) {
                 .changeState(unitId: $0, state: "FORTIFYING")
             }
-            unit("Build Colony", key: "b", enabled: store.actions?.buildColony == true) { .buildColony(unitId: $0) }
-            unit("Plow", key: "p", enabled: store.actions?.improvements["plow"] == true) {
+            unit(tr("buildColonyAction.name", "Build Colony"), key: "b", enabled: store.actions?.buildColony == true) { .buildColony(unitId: $0) }
+            unit(tr("plowAction.name", "Plow"), key: "p", enabled: store.actions?.improvements["plow"] == true) {
                 .improve(unitId: $0, improvementTypeId: "model.improvement.plow")
             }
-            unit("Road", key: "r", enabled: store.actions?.improvements["road"] == true) {
+            unit(tr("roadAction.name", "Road"), key: "r", enabled: store.actions?.improvements["road"] == true) {
                 .improve(unitId: $0, improvementTypeId: "model.improvement.road")
             }
-            unit("Clear Forest", key: "c", enabled: store.actions?.improvements["clearForest"] == true) {
+            unit(tr("clearForestAction.name", "Clear Forest"), key: "c", enabled: store.actions?.improvements["clearForest"] == true) {
                 .improve(unitId: $0, improvementTypeId: "model.improvement.clearForest")
             }
-            Button("Go To…") { store.startGoto() }
+            Button(tr("gotoAction.name", "Go To") + "…") { store.startGoto() }
                 .keyboardShortcut("g", modifiers: [])
                 .disabled(store.activeUnitId == nil || store.actions?.gotoTile != true || store.busy)
-            unit("Clear Orders", key: "z") { .clearOrders(unitId: $0) }
-            unit("Disband", key: "d") { .disband(unitId: $0) }
+            unit(tr("clearOrdersAction.name", "Clear Orders"), key: "z") { .clearOrders(unitId: $0) }
+            unit(tr("disbandUnitAction.name", "Disband"), key: "d") { .disband(unitId: $0) }
             Divider()
-            move("Move North", "N", .upArrow)
-            move("Move North-East", "NE", .pageUp)
-            move("Move East", "E", .rightArrow)
-            move("Move South-East", "SE", .pageDown)
-            move("Move South", "S", .downArrow)
-            move("Move South-West", "SW", .end)
-            move("Move West", "W", .leftArrow)
-            move("Move North-West", "NW", .home)
+            move(tr("moveAction.N.name", "Move North"), "N", .upArrow)
+            move(tr("moveAction.NE.name", "Move North-East"), "NE", .pageUp)
+            move(tr("moveAction.E.name", "Move East"), "E", .rightArrow)
+            move(tr("moveAction.SE.name", "Move South-East"), "SE", .pageDown)
+            move(tr("moveAction.S.name", "Move South"), "S", .downArrow)
+            move(tr("moveAction.SW.name", "Move South-West"), "SW", .end)
+            move(tr("moveAction.W.name", "Move West"), "W", .leftArrow)
+            move(tr("moveAction.NW.name", "Move North-West"), "NW", .home)
         }
     }
 

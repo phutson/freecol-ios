@@ -103,7 +103,7 @@ struct MapView: View {
                 self.centre = clamped(CGPoint(x: from.x - delta.width / zoom, y: from.y - delta.height / zoom))
             })
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Map")
+            .accessibilityLabel(tr("gameOptions.map.name", "Map"))
             .accessibilityChildren { accessibleMap }
         }
     }
@@ -113,7 +113,7 @@ struct MapView: View {
     /// it; the menu of its tile is a further action.
     @ViewBuilder private var accessibleMap: some View {
         ForEach(snapshot.colonies, id: \.id) { c in
-            Rectangle().accessibilityLabel("Colony \(c.name)")
+            Rectangle().accessibilityLabel("\(tr("model.settlement.colony.name", "Colony")) \(c.name)")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { onTap(c.position) }
                 .accessibilityAction(named: "Menu") { onLongPress(c.position) }

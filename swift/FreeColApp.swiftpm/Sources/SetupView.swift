@@ -29,7 +29,7 @@ import SwiftUI
 /// game options; then the saved games.
 struct SetupView: View {
     @Environment(GameStore.self) private var store
-    @State private var name = "Player"
+    @State private var name = tr("player", "Player")
     @State private var rules = "freecol"
     @State private var difficulty = "model.difficulty.medium"
     @State private var saved = GameStore.savedGames
@@ -53,6 +53,16 @@ struct SetupView: View {
     @State private var settingsName = ""
     /// Whether the next change of nation keeps the advantage set with it.
     @State private var keepAdvantage = false
+    /// The language setting (Java's language option).
+    @State private var language = AppLanguage.setting
+
+    /// The languages there are translations for, each named in itself,
+    /// by name.
+    static let languages: [(id: String, name: String)] = {
+        guard let data = GameStore.dataDirectory else { return [] }
+        return AppLanguage.available(data).map { ($0, Languages.name($0)) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }()
 
     static let difficulties = [("model.difficulty.veryEasy", "Very easy"), ("model.difficulty.easy", "Easy"),
                                ("model.difficulty.medium", "Medium"), ("model.difficulty.hard", "Hard"),
@@ -61,31 +71,31 @@ struct SetupView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("New game") {
-                    TextField("Your name", text: $name)
-                    Picker("Rules", selection: $rules) {
-                        Text("FreeCol").tag("freecol")
-                        Text("Classic").tag("classic")
+                Section(tr("newPanel.newGamePanel", "New game")) {
+                    TextField(tr("name", "Your name"), text: $name)
+                    Picker(tr("rules", "Rules"), selection: $rules) {
+                        Text(tr("mod.freecol.name", "FreeCol")).tag("freecol")
+                        Text(tr("mod.classic.name", "Classic")).tag("classic")
                     }
-                    Picker("Difficulty", selection: $difficulty) {
-                        ForEach(Self.difficulties, id: \.0) { Text($0.1).tag($0.0) }
+                    Picker(tr("difficulty", "Difficulty"), selection: $difficulty) {
+                        ForEach(Self.difficulties, id: \.0) { Text(tr($0.0 + ".name", $0.1)).tag($0.0) }
                     }
                     if let setup {
-                        Picker("Your nation", selection: $nationId) {
+                        Picker(trLabel("report.highScores.nation", "Your nation"), selection: $nationId) {
                             ForEach(setup.nations.filter(\.isPlayable)) { Text($0.name).tag($0.id) }
                         }
-                        Picker("National advantage", selection: $advantageId) {
+                        Picker(tr("newPanel.nationalAdvantages", "National advantage"), selection: $advantageId) {
                             ForEach(setup.advantages) { Text($0.name).tag($0.id) }
                         }
                     }
-                    Button("Start") { Task { await start() } }
+                    Button(tr("startGame", "Start")) { Task { await start() } }
                         .disabled(name.isEmpty || setup == nil)
                 }
                 Section("Settings") {
                     ForEach(savedSettings, id: \.self) { name in
                         Button(name) { load(name) }
                             .contextMenu {
-                                Button("Delete", role: .destructive) { deleteSettings(name) }
+                                Button(tr("remove", "Delete"), role: .destructive) { deleteSettings(name) }
                             }
                     }
                     .onDelete { offsets in
@@ -95,13 +105,13 @@ struct SetupView: View {
                         .disabled(setup == nil)
                 }
                 if let setup {
-                    Section("Options") {
-                        NavigationLink("Other nations") { NationsPage(setup: setup, nationId: nationId, plays: $plays) }
+                    Section(tr("options", "Options")) {
+                        NavigationLink(tr("colopediaAction.nations.name", "Other nations")) { NationsPage(setup: setup, nationId: nationId, plays: $plays) }
                         // Java's new game panel: "Edit difficulty" for the
                         // custom level, "Show difficulty" for the others.
                         if let level = setup.difficulty {
                             let editable = setup.levels.first { $0.id == difficulty }?.isEditable ?? false
-                            NavigationLink(editable ? "Edit difficulty" : "Show difficulty") {
+                            NavigationLink(editable ? tr("newPanel.editDifficulty", "Edit difficulty") : tr("newPanel.showDifficulty", "Show difficulty")) {
                                 OptionsPage(group: level, values: $levelValues)
                             }
                         }
@@ -110,7 +120,16 @@ struct SetupView: View {
                         }
                     }
                 }
-                Section("Saved games") {
+                Section {
+                    Picker(tr("model.option.languageOption.name", "Language"), selection: Binding(
+                        get: { language },
+                        set: { id in language = id; Task { await store.setLanguage(id) } })) {
+                        Text(tr("clientOptions.gui.languageOption.autoDetectLanguage", "Automatic"))
+                            .tag(Languages.automatic)
+                        ForEach(Self.languages, id: \.id) { Text($0.name).tag($0.id) }
+                    }
+                }
+                Section(tr("clientOptions.savegames.name", "Saved games")) {
                     ForEach(saved, id: \.self) { url in
                         HStack {
                             Button(url.deletingPathExtension().lastPathComponent) { Task { await store.load(url) } }
@@ -173,9 +192,9 @@ struct SetupView: View {
             advantageId = n.nationTypeId
         }
         .alert("Save these settings", isPresented: $naming) {
-            TextField("Name", text: $settingsName)
-            Button("Save") { saveSettings() }
-            Button("Cancel", role: .cancel) {}
+            TextField(tr("name", "Name"), text: $settingsName)
+            Button(tr("save", "Save")) { saveSettings() }
+            Button(tr("cancel", "Cancel"), role: .cancel) {}
         } message: {
             Text("The rules, difficulty (with a custom level's settings), nation, advantage, other nations and options.")
         }
@@ -188,7 +207,7 @@ struct SetupView: View {
             }
         }
         .alert(importFailure ?? "", isPresented: Binding(get: { importFailure != nil }, set: { if !$0 { importFailure = nil } })) {
-            Button("OK") {}
+            Button(tr("ok", "OK")) {}
         }
     }
 
@@ -254,7 +273,7 @@ struct NationsPage: View {
                 ForEach(setup.nations.filter { !$0.isEuropean }) { row($0) }
             }
         }
-        .navigationTitle("Other nations")
+        .navigationTitle(tr("colopediaAction.nations.name", "Other nations"))
     }
 
     private func row(_ n: NewGameSetup.NationChoice) -> some View {
@@ -284,7 +303,7 @@ struct OptionsPage: View {
         }
         .navigationTitle(group.name)
         .toolbar {
-            Button("Defaults") {
+            Button(tr("revertToDefaults", "Defaults")) {
                 for o in Self.all(group) { values[o.id] = nil }
             }
         }
@@ -402,7 +421,7 @@ struct UnitListPage: View {
 
     /// "60 King's regulars (Infantry), 30 Artillery", or "None".
     static func summary(_ members: [GameEngine.UnitEntry], _ list: NewGameSetup.UnitList) -> String {
-        members.isEmpty ? "None" : members.map { label($0, list) }.joined(separator: ", ")
+        members.isEmpty ? tr("none", "None") : members.map { label($0, list) }.joined(separator: ", ")
     }
 
     static func label(_ e: GameEngine.UnitEntry, _ list: NewGameSetup.UnitList) -> String {
@@ -467,7 +486,7 @@ struct UnitMemberRow: View {
     var body: some View {
         VStack(alignment: .leading) {
             if choices.unitTypes.count > 1 && editable {
-                Picker("Unit", selection: Binding(get: { member.unitTypeId }, set: { type in
+                Picker(tr("model.tradeItem.unit.name", "Unit"), selection: Binding(get: { member.unitTypeId }, set: { type in
                     var m = member
                     m.unitTypeId = type
                     // As Java's role box: the new type's roles, keeping
@@ -479,10 +498,10 @@ struct UnitMemberRow: View {
                     ForEach(choices.unitTypes) { Text($0.name).tag($0.id) }
                 }
             } else {
-                LabeledContent("Unit", value: list.name(member.unitTypeId))
+                LabeledContent(tr("model.tradeItem.unit.name", "Unit"), value: list.name(member.unitTypeId))
             }
             if roles.count > 1 && editable {
-                Picker("Role", selection: Binding(get: { member.roleId }, set: { role in
+                Picker(tr("model.role.name", "Role"), selection: Binding(get: { member.roleId }, set: { role in
                     var m = member
                     m.roleId = role
                     change(m)
@@ -490,11 +509,11 @@ struct UnitMemberRow: View {
                     ForEach(roles) { Text($0.name).tag($0.id) }
                 }
             } else if member.roleId != "model.role.default" {
-                LabeledContent("Role", value: list.name(member.roleId))
+                LabeledContent(tr("model.role.name", "Role"), value: list.name(member.roleId))
             }
-            LabeledContent("Number") {
+            LabeledContent(tr("number", "Number")) {
                 HStack {
-                    TextField("Number", value: Binding(get: { member.number }, set: { n in
+                    TextField(tr("number", "Number"), value: Binding(get: { member.number }, set: { n in
                         var m = member
                         m.number = min(max(n, choices.minimum), choices.maximum)
                         change(m)
@@ -502,7 +521,7 @@ struct UnitMemberRow: View {
                     .multilineTextAlignment(.trailing)
                     .frame(maxWidth: 70)
                     .labelsHidden()
-                    Stepper("Number", value: Binding(get: { member.number }, set: { n in
+                    Stepper(tr("number", "Number"), value: Binding(get: { member.number }, set: { n in
                         var m = member
                         m.number = n
                         change(m)
