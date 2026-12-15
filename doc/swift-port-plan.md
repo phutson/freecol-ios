@@ -3237,6 +3237,43 @@ trade at settlements).
 - **Not shown:** trade route problems are written with the message's
   text, without its values (the goods named in "always present").
 
+### Status: release items
+
+- **Ogg files:** the app bundled the data's 39 Ogg files (about 100 MB of
+  its 260) though iOS can not play them.  The app package can not leave
+  part of a copied folder out (Xcode copies the data folder whole, and
+  the manifest's `exclude` does not reach inside it), so:
+  - **freecol-ios has no Ogg files:** they were deleted from its `data`
+    folder.  freecol-git keeps them, for Java and for
+    `swift/scripts/convert-audio.sh`, which makes the AAC copies.  An app
+    built from freecol-ios is 160 MB; one built from freecol-git still
+    260 MB.
+  - **Finding the sounds:** `IOSFormats.convertedAudioRoot` names a
+    folder of converted sounds by their path from a resources folder.
+    The app sets it to its `audio` folder at launch.  A sound whose Ogg
+    file is missing is then found there (the AAC file for a file, the
+    same folder for a playlist, also when the data's folder is still
+    there with no sounds in it, as the music folder is for its README);
+    the mappings still name Java's files.
+  - **Tests:** where the data has no Ogg files, the resource and sound
+    tests set it to the app's audio folder, and the comparison with
+    Java's mappings names a converted file by the Ogg file it replaces,
+    so it stays exact.  New tests: `oggFilesLeftOut` (a file, a
+    playlist and a missing sound without the Ogg files) and
+    `appAudioCoversTheData` (every sound of the data has its converted
+    file).
+  - **Checked:** in freecol-git (Ogg files present) the resource and
+    sound tests.  In freecol-ios (none) the full suite first found the
+    music playlist empty (its folder kept for the README); with that
+    fixed, the resource and sound tests pass there, and the other 523
+    tests had passed.  The app built from freecol-ios starts, with no
+    Ogg files in it; its sound was not listened to.
+- **Signing and the iCloud container:** not done.  Both need a paid
+  Apple Developer team, and the iCloud container also needs registering
+  there and a regular Xcode project (the app package can not declare the
+  entitlement).  Until then the Mac app is signed to run locally, and
+  saves reach iCloud Drive through the Files pickers.
+
 ### Status: the tutorial
 
 - **What Java has:** no separate tutorial, but four tutorial texts,
@@ -3395,8 +3432,8 @@ trade at settlements).
   anthems (multiplayer only).  `sound.attack.foot` has no file, so a foot
   attack is silent, as in Java.  Java's refusal to send a ship already on
   the map to the map or a settlement, with its sound, is not ported.
-- **For release:** the app still bundles the Ogg files in its data folder
-  though it never plays them, about 92 MB of its 263 MB.
+- **For release:** the Ogg files are gone from the iOS repository; see
+  "Status: release items".
 
 ### The macOS version
 

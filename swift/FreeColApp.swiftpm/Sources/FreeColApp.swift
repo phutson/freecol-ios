@@ -17,11 +17,18 @@
 //  along with FreeCol.  If not, see <http://www.gnu.org/licenses/>.
 //
 
+import FreeColResources
 import SwiftUI
 
 @main
 struct FreeColApp: App {
     @State private var store = GameStore()
+
+    init() {
+        // The app leaves out the data's Ogg files, which iOS can not
+        // play; their AAC copies are in its audio folder.
+        IOSFormats.convertedAudioRoot = Bundle.main.url(forResource: "audio", withExtension: nil)?.path
+    }
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {

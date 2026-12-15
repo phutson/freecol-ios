@@ -142,6 +142,9 @@ import Testing
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let data = repository.appendingPathComponent("data")
         let audio = repository.appendingPathComponent("swift/FreeColApp.swiftpm/Sources/Resources/audio")
+        // Where the data has no Ogg files (the iOS repository), the
+        // sounds are found here, as in the app.
+        IOSFormats.convertedAudioRoot = audio.path
         let manager = ResourceManager()
         let base = try FreeColDataFile(directory: data.appendingPathComponent("base")).resourceMapping(languageId: "en_US")
         manager.setBase(try #require(base))

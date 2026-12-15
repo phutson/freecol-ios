@@ -31,7 +31,18 @@ import Testing
 @Suite(.serialized)
 struct ResourceTests {
 
-    static let dataDirectory = ReferenceDumps.repositoryRoot.appendingPathComponent("data")
+    static let dataDirectory: URL = {
+        _ = appAudio
+        return ReferenceDumps.repositoryRoot.appendingPathComponent("data")
+    }()
+
+    /// The app's converted sounds.  Where the data has no Ogg files
+    /// (the iOS repository), sounds are found there, as in the app.
+    static let appAudio: String = {
+        let path = ReferenceDumps.repositoryRoot.appendingPathComponent("swift/FreeColApp.swiftpm/Sources/Resources/audio").path
+        IOSFormats.convertedAudioRoot = path
+        return path
+    }()
     static let oracleDirectory = JavaOracle.url.deletingLastPathComponent().appendingPathComponent("resources")
 
     /// The data directory's URI, as Java writes it, which the oracle
@@ -83,7 +94,15 @@ struct ResourceTests {
         case let s as StringResource:
             m["string"] = .string(s.string)
         case let a as AudioResource:
-            m["files"] = .array(a.files.map { rel(JavaURI(filePath: $0).string) }.sorted { "\($0)" < "\($1)" })
+            // A sound found in the app's converted folder is named by the
+            // data's Ogg file, as Java has it.
+            let files = a.files.map { f -> String in
+                guard f.hasPrefix(appAudio + "/"), let loc = a.locator?.path else { return f }
+                if loc.hasSuffix(".ogg") { return loc }
+                let name = ((f as NSString).lastPathComponent as NSString).deletingPathExtension + ".ogg"
+                return (loc.hasSuffix("/") ? loc : loc + "/") + name
+            }
+            m["files"] = .array(files.map { rel(JavaURI(filePath: $0).string) }.sorted { "\($0)" < "\($1)" })
         case let i as ImageResource:
             m["alternatives"] = uris(i.alternatives)
             m["variations"] = .array(i.variations.map { v in
@@ -288,6 +307,46 @@ struct ResourceTests {
         #expect(Set(playlist.files.map { ($0 as NSString).lastPathComponent }) == ["a.m4a", "b.m4a"])
         #expect(rm.audioResources["sound.missing"] == nil)
         #expect(rm.videoResources["video.intro"]?.url?.lastPathComponent == "intro.video.mp4")
+    }
+
+    /// Data without its Ogg files, as the app bundles it: the sounds
+    /// are found in the app's converted folder, by their path from the
+    /// resources folder, files and playlists alike.
+    @Test func oggFilesLeftOut() throws {
+        let audio = Self.appAudio
+        let data = FileManager.default.temporaryDirectory.appendingPathComponent("no-ogg-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: data) }
+        try FileManager.default.createDirectory(at: data.appendingPathComponent("resources"),
+                                                withIntermediateDirectories: true)
+        // A playlist's folder kept for its README.
+        try FileManager.default.createDirectory(at: data.appendingPathComponent("resources/music/default"),
+                                                withIntermediateDirectories: true)
+        try Data("notes".utf8).write(to: data.appendingPathComponent("resources/music/default/README.md"))
+        try Data("""
+            sound.load=resources/sound/event/load.ogg
+            sound.music.playlist=resources/music/default
+            sound.missing=resources/missing.ogg
+            """.utf8).write(to: data.appendingPathComponent("resources.properties"))
+        let rm = try #require(try FreeColDataFile(directory: data).resourceMapping(languageId: "en_US"))
+        let load = try #require(rm.audioResources["sound.load"])
+        #expect(load.locator?.string.hasSuffix("/load.ogg") == true)
+        #expect(load.files == [audio + "/resources/sound/event/load.m4a"])
+        let playlist = try #require(rm.audioResources["sound.music.playlist"])
+        #expect(playlist.files.count == 12 && playlist.files.allSatisfy { $0.hasSuffix(".m4a") })
+        #expect(rm.audioResources["sound.missing"] == nil)
+    }
+
+    /// Every sound of the data has its converted file in the app's
+    /// audio folder, where the app looks once the Ogg files are left out.
+    @Test func appAudioCoversTheData() throws {
+        let merged = try ResourceManager(dataDirectory: Self.dataDirectory, languageId: "en_US").merged
+        #expect(!merged.audioResources.isEmpty)
+        for (key, audio) in merged.audioResources {
+            for file in audio.files {
+                let converted = try #require(IOSFormats.convertedAudioElsewhere(file, root: Self.appAudio))
+                #expect(FileManager.default.fileExists(atPath: converted), "\(key): \(converted)")
+            }
+        }
     }
 
     static let iosData = ReferenceDumps.repositoryRoot.appendingPathComponent("build/ios-data")

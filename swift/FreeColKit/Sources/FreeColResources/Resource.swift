@@ -191,16 +191,28 @@ public final class AudioResource: Resource {
         guard locator.fileURL != nil, var path = locator.path else { return nil }
         var isDirectory: ObjCBool = false
         if !FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) {
-            // The data prepared for iOS has the Ogg files as AAC.
-            guard let converted = IOSFormats.convertedAudio(path),
-                  FileManager.default.fileExists(atPath: converted) else { return nil }
+            // The data prepared for iOS has the Ogg files as AAC beside
+            // them; the app has them in a folder of their own.
+            guard let converted = [IOSFormats.convertedAudio(path), IOSFormats.convertedAudioElsewhere(path)]
+                .compactMap({ $0 }).first(where: {
+                    FileManager.default.fileExists(atPath: $0, isDirectory: &isDirectory)
+                }) else { return nil }
             path = converted
         }
         if isDirectory.boolValue {
-            if path.hasSuffix("/") { path.removeLast() }
-            let names = (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
-            files = names.filter { name in IOSFormats.audioSuffixes.contains { name.hasSuffix($0) } }
-                .map { path + "/" + $0 }
+            func sounds(_ dir: String) -> [String] {
+                let dir = dir.hasSuffix("/") ? String(dir.dropLast()) : dir
+                let names = (try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? []
+                return names.filter { name in IOSFormats.audioSuffixes.contains { name.hasSuffix($0) } }
+                    .map { dir + "/" + $0 }
+            }
+            // A folder left with no sounds (its Ogg files taken out, a
+            // README kept) has them in the converted folder.
+            var found = sounds(path)
+            if found.isEmpty, let converted = IOSFormats.convertedAudioElsewhere(path) {
+                found = sounds(converted)
+            }
+            files = found
         } else {
             files = [path]
         }
@@ -250,6 +262,29 @@ public enum IOSFormats {
     /// The AAC file an Ogg sound was converted to.
     public static func convertedAudio(_ path: String) -> String? {
         path.hasSuffix(".ogg") && !path.hasSuffix(".video.ogg") ? String(path.dropLast(4)) + ".m4a" : nil
+    }
+
+    /// A folder holding the converted sounds by their path from a
+    /// resources folder ("resources/sound/event/load.m4a"), for data
+    /// without its Ogg files, as the app bundles it.  Set once, before
+    /// resources are loaded.
+    public static var convertedAudioRoot: String? {
+        get { rootLock.lock(); defer { rootLock.unlock() }; return root }
+        set { rootLock.lock(); defer { rootLock.unlock() }; root = newValue }
+    }
+    nonisolated(unsafe) private static var root: String?
+    private static let rootLock = NSLock()
+
+    /// Where a sound file or folder of the data is in the converted
+    /// folder, if there is one: the AAC file for an Ogg file, the same
+    /// folder for a folder.
+    public static func convertedAudioElsewhere(_ path: String, root: String? = convertedAudioRoot) -> String? {
+        guard let root, let r = path.range(of: "/resources/", options: .backwards) else {
+            return nil
+        }
+        var result = (root.hasSuffix("/") ? String(root.dropLast()) : root) + path[r.lowerBound...]
+        if result.hasSuffix(".ogg") { result = String(result.dropLast(4)) + ".m4a" }
+        return result
     }
 
     /// The MPEG-4 file an Ogg video was converted to.
