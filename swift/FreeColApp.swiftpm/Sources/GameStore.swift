@@ -368,6 +368,14 @@ final class GameStore {
         for text in r.notices { AccessibilityNotification.Announcement(text).post() }
         for e in r.events {
             switch e {
+            case .message(let m) where m.messageType == "TUTORIAL":
+                // Shown, as Java's client does, in a dialog of its own,
+                // with tutorial messages on.
+                if Tutorial.isOn {
+                    notices.append(m.text)
+                    turnMessages.append(m)
+                    AccessibilityNotification.Announcement(m.text).post()
+                }
             case .message(let m) where m.shownByDefault:
                 messages.append(m.text)
                 turnMessages.append(m)

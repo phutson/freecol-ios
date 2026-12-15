@@ -189,6 +189,11 @@ import Testing
         #expect(n.items == [.stance(fromPlayer: false, stance: "PEACE")])
         let screen = try #require(await engine.negotiationScreen(n, items: n.items, changed: false))
         #expect(screen.accept == nil && screen.cancel == nil)
+        // Java's tutorial text on meeting Europeans, at first contact only.
+        let tutorial = Messages.$scopedBundle.withValue(GameEngineTests.english) {
+            Messages.message("negotiationDialog.contact.tutorial")
+        }
+        #expect(screen.tutorial == tutorial)
         let answer = await engine.respond(.negotiation(n), .agreement(.send, n.items))
         #expect(answer.refusal == nil)
         let accepted = Messages.$scopedBundle.withValue(GameEngineTests.english) {

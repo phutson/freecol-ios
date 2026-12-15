@@ -55,6 +55,8 @@ struct SetupView: View {
     @State private var keepAdvantage = false
     /// The language setting (Java's language option).
     @State private var language = AppLanguage.setting
+    /// Java's "Tutorial messages" option.
+    @State private var tutorial = Tutorial.isOn
 
     /// The languages there are translations for, each named in itself,
     /// by name.
@@ -128,6 +130,8 @@ struct SetupView: View {
                             .tag(Languages.automatic)
                         ForEach(Self.languages, id: \.id) { Text($0.name).tag($0.id) }
                     }
+                    Toggle(tr("model.option.guiShowTutorial.name", "Tutorial messages"),
+                           isOn: Binding(get: { tutorial }, set: { tutorial = $0; Tutorial.isOn = $0 }))
                 }
                 Section(tr("clientOptions.savegames.name", "Saved games")) {
                     ForEach(saved, id: \.self) { url in

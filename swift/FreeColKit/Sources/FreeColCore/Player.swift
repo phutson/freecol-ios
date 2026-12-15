@@ -846,13 +846,18 @@ public final class Player: FreeColGameObject, GameObjectReadable {
 
     /// The tutorial message at the start of the game: which way to sail.
     public func addStartGameMessage() {
+        addModelMessage(startGameMessage)
+    }
+
+    /// The start-of-game tutorial message, not yet added.
+    public var startGameMessage: ModelMessage {
         let sailTag: String
         if let tile = entryTile, let map = tile.map {
             sailTag = tile.x < map.width / 2 ? "east" : "west"
         } else {
             sailTag = "unknown"
         }
-        addModelMessage(ModelMessage(.tutorial, "model.player.startGame", self).addTagged("%direction%", sailTag))
+        return ModelMessage(.tutorial, "model.player.startGame", self).addTagged("%direction%", sailTag)
     }
 
     /// The message that a unit has emigrated.

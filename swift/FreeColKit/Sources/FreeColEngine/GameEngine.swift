@@ -114,6 +114,7 @@ public actor GameEngine {
         guard let human = game.livePlayers.first(where: { !$0.isAI }) else { throw EngineError.noHumanPlayer }
         self.loadIntegrity = integrity
         self.loadProblems = problems
+        self.startMessageDue = game.turn.number == 1
         self.game = game
         self.random = random
         self.human = human
@@ -209,6 +210,10 @@ public actor GameEngine {
     /// What Java's integrity check made of a loaded game (good, fixed,
     /// or failed), and the problems it found.  A new game is good.
     public private(set) var loadIntegrity = Integrity.good
+
+    /// Whether the start-of-game tutorial message is still to be shown,
+    /// at the first turn's start.
+    private var startMessageDue = false
     public private(set) var loadProblems: [String] = []
 
     /// The state of the game's random number generator, as a save
@@ -364,7 +369,14 @@ public actor GameEngine {
             var ended = false
             play.run(answers) {
                 switch action {
-                case .startTurn: play.startTurn()
+                case .startTurn:
+                    play.startTurn()
+                    // Java's client adds the start message when a game
+                    // begins on its first turn (PreGameController).
+                    if startMessageDue {
+                        startMessageDue = false
+                        shown.events.append(.message(SnapshotBuilder.message(human.startGameMessage)))
+                    }
                 case .select(let id): play.select(id)
                 case .wait: play.nextUnit(wait: true)
                 case let .move(id, name):
@@ -485,7 +497,7 @@ public actor GameEngine {
             command = .newLandName(unit: unit, name: name.isEmpty ? suggestion : name)
         case let (.newRegionName(region, tile, unit, suggestion, _), .name(name)):
             command = .newRegionName(region: region, tile: tile, unit: unit, name: name.isEmpty ? suggestion : name)
-        case let (.firstContact(player, other, tile, _, _), .accept(yes)):
+        case let (.firstContact(player, other, tile, _, _, _), .accept(yes)):
             command = .firstContact(player: player, other: other, tile: tile, result: String(yes))
         case let (.monarch(action, _, _, yes, _), .accept(accepted)):
             command = yes == nil ? nil : .monarchAction(action: action, result: String(accepted))
@@ -517,7 +529,23 @@ public actor GameEngine {
             shown.events = []
             return result(nil)
         }
-        return perform(command)
+        var r = perform(command)
+        if case .newLandName = command, r.refusal == nil, let name = human.newLandName {
+            r = Messages.$scopedBundle.withValue(messages) { landed(r, name) }
+        }
+        return r
+    }
+
+    /// After the first landing (newLandName), as Java's client: the
+    /// landing shown, then the tutorial message on building a colony.
+    private func landed(_ result: CommandResult, _ name: String) -> CommandResult {
+        var r = result
+        r.notices.append(Messages.message(StringTemplate.template("event.firstLanding").addName("%name%", name)) ?? "")
+        let tutorial = ModelMessage(.tutorial, "buildColony.tutorial", human)
+            .addName("%colonyKey%", "B")
+            .add("%colonyMenuItem%", "buildColonyAction.name")
+            .add("%ordersMenuItem%", "menuBar.orders")
+        return r.adding([.message(SnapshotBuilder.message(tutorial))])
     }
 
     /// The next step of the native trade under way (nativeTrade): what
@@ -792,7 +820,9 @@ public actor GameEngine {
                 .addName("%camps%", String(m.other.settlementCount))
                 .add("%settlementType%", (m.other.nationType as? IndianNationType)?.settlementTypeKey(plural: true))
             return .firstContact(playerId: m.player.id ?? "", otherId: m.other.id ?? "", tileId: m.tile?.id,
-                                 title: Messages.message(title), text: Messages.message(text) ?? "")
+                                 title: Messages.message(title), text: Messages.message(text) ?? "",
+                                 tutorial: player.hasContactedIndians ? nil
+                                     : Messages.message("firstContactDialog.meeting.natives.tutorial"))
         case let m as MonarchActionMessage:
             let key = m.action.textKey
             let base = String(key.dropLast(".text".count))

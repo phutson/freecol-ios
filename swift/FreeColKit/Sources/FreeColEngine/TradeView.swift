@@ -211,6 +211,9 @@ public struct NegotiationScreen: Sendable, Equatable {
     public let send: String
     public let cancel: String?
     public let labels: Labels
+    /// At first contact, Java's tutorial text on meeting Europeans,
+    /// shown only with tutorial messages on.
+    public let tutorial: String?
 
     public struct Labels: Sendable, Equatable {
         public let gold = Messages.name("model.tradeItem.gold")
@@ -523,7 +526,8 @@ extension PlayerView {
             acceptEnabled: n.version > 0 && !changed,
             send: Messages.message("negotiationDialog.send"),
             cancel: n.version > 0 || context != .contact ? Messages.message("negotiationDialog.cancel") : nil,
-            labels: NegotiationScreen.Labels())
+            labels: NegotiationScreen.Labels(),
+            tutorial: context == .contact ? Messages.message("negotiationDialog.contact.tutorial") : nil)
     }
 
     /// The comment on an agreement the player sends to a settlement

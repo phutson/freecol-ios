@@ -47,6 +47,22 @@ import Testing
         let engine = try GameEngineTests.newEngine()
         var asked: [String] = []
         let start = try await engine.play(.startTurn)
+        // Java's tutorial message at the start of the game: the entry
+        // tile is east, so sail west.  Only once.
+        let english = GameEngineTests.english
+        let sailWest = Messages.$scopedBundle.withValue(english) {
+            Messages.message(StringTemplate.template("model.player.startGame").addTagged("%direction%", "west"))
+        }
+        let tutorials = { (r: CommandResult) in
+            r.events.compactMap { e -> String? in
+                if case let .message(m) = e, m.messageType == "TUTORIAL" { return m.text }
+                return nil
+            }
+        }
+        let entry = try #require(start.snapshot.ownUnits.first { $0.isNaval }?.position)
+        #expect(entry.x >= start.snapshot.map.width / 2)
+        #expect(tutorials(start) == [sailWest])
+        #expect(tutorials(try await engine.play(.startTurn)).isEmpty)
         // The ships are offered first; the colonists aboard are waiting.
         let shipId = try #require(start.activeUnitId)
         #expect(start.snapshot.unit(shipId)?.isNaval == true)
@@ -109,13 +125,25 @@ import Testing
         let landed = aboard.filter { landing.snapshot.unit($0)?.position != coast }
         #expect(!landed.isEmpty)
         // The first landing names the land.
-        let named = landing.events.compactMap { e -> (String, String)? in
-            if case .request(.newLandName(let unit, let name, _)) = e { return (unit, name) }
+        let named = landing.events.compactMap { e -> ServerRequest? in
+            if case .request(let r) = e, case .newLandName = r { return r }
             return nil
         }
-        let (namer, newLand) = try #require(named.first)
+        let request = try #require(named.first)
+        guard case let .newLandName(_, newLand, _) = request else { return }
         #expect(!newLand.isEmpty)
-        #expect(!(await engine.perform(.newLandName(unit: namer, name: newLand))).wasRefused)
+        // Answered, Java's client shows the first landing, then the
+        // tutorial message on building a colony.
+        let answered = await engine.respond(request, .name(""))
+        #expect(!answered.wasRefused)
+        let (firstLanding, buildColony) = Messages.$scopedBundle.withValue(english) {
+            (Messages.message(StringTemplate.template("event.firstLanding").addName("%name%", newLand)),
+             Messages.message(StringTemplate.template("buildColony.tutorial").addName("%colonyKey%", "B")
+                .add("%colonyMenuItem%", "buildColonyAction.name").add("%ordersMenuItem%", "menuBar.orders")))
+        }
+        #expect(answered.notices == [firstLanding ?? ""])
+        #expect(tutorials(answered) == [buildColony ?? ""])
+        #expect(buildColony?.contains("Build/Join Colony") == true && buildColony?.contains("Orders") == true)
 
         // Landing takes their moves.  Next turn, a colonist ashore
         // founds a colony, after the warnings and the name.

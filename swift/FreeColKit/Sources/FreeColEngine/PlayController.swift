@@ -50,8 +50,11 @@ public enum ServerRequest: Sendable, Equatable {
     /// Name a region found (a newRegionName command).
     case newRegionName(regionId: String, tileId: String, unitId: String, suggestion: String, text: String)
     /// First contact with natives: welcome, and perhaps land offered (a
-    /// firstContact command, accepted or not).
-    case firstContact(playerId: String, otherId: String, tileId: String?, title: String, text: String)
+    /// firstContact command, accepted or not).  The tutorial text, for
+    /// the player's first natives (FirstContactDialog), is shown only
+    /// with tutorial messages on.
+    case firstContact(playerId: String, otherId: String, tileId: String?, title: String, text: String,
+                      tutorial: String?)
     /// The monarch acts (MonarchDialog): a tax raise or mercenaries to
     /// accept or refuse (with a yes), or news to read.
     case monarch(action: String, title: String, text: String, yes: String?, no: String)

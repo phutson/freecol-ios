@@ -70,6 +70,31 @@ import Testing
         #expect(r.snapshot.player?.tax == before + 5)
     }
 
+    /// Meeting natives: Java's tutorial text comes with the player's
+    /// first natives only (FirstContactDialog).
+    @Test func firstContactTutorial() async throws {
+        let tutorial = Messages.$scopedBundle.withValue(GameEngineTests.english) {
+            Messages.message("firstContactDialog.meeting.natives.tutorial")
+        }
+        for (engine, first) in [(try GameEngineTests.newEngine(), true), (try await Self.engine("commands"), false)] {
+            let events = try await engine.serverActs { game, _, human, _ in
+                let all = game.liveNativePlayers(excluding: human)
+                let natives = try #require(all.last)
+                #expect(!human.hasContactedIndians)
+                // Once one nation is met, meeting another has no tutorial.
+                if !first, let met = all.first { Player.makeContact(human, met) }
+                return ChangeSet().add(.only(human), message: FirstContactMessage(human, natives, nil))
+            }
+            let request = try #require(Self.requests(events).first)
+            guard case let .firstContact(_, _, _, _, text, shown) = request else {
+                Issue.record("Not first contact: \(request)")
+                continue
+            }
+            #expect(!text.isEmpty)
+            #expect(shown == (first ? tutorial : nil))
+        }
+    }
+
     /// News from the monarch needs no answer.
     @Test func monarchNews() async throws {
         let engine = try await Self.engine("commands")

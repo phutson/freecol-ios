@@ -476,7 +476,9 @@ struct Dialogs: ViewModifier {
                 }
             } message: { r in
                 switch r {
-                case let .firstContact(_, _, _, _, text), let .monarch(_, _, text, _, _),
+                case let .firstContact(_, _, _, _, text, tutorial):
+                    Text(tutorial.map { Tutorial.isOn ? text + "\n\n" + $0 : text } ?? text)
+                case let .monarch(_, _, text, _, _),
                      let .emigrate(_, _, text, _), let .nativeDemand(_, _, _, _, _, text, _, _),
                      let .incite(_, _, _, _, text):
                     Text(text)
@@ -500,7 +502,7 @@ struct Dialogs: ViewModifier {
     private var requestTitle: String {
         switch store.requests.first {
         case let .newLandName(_, _, text)?, let .newRegionName(_, _, _, _, text)?: text
-        case let .firstContact(_, _, _, title, _)?, let .monarch(_, title, _, _, _)?: title
+        case let .firstContact(_, _, _, title, _, _)?, let .monarch(_, title, _, _, _)?: title
         case .chooseFather?: tr("chooseFoundingFatherDialog.title", "Continental Congress")
         case let .emigrate(count, _, _, _)?: count > 1 ? "Choose \(count) emigrants" : tr("emigrationDialog.chooseImmigrant", "Choose an emigrant")
         case let .nativeDemand(_, _, _, _, title, _, _, _)?, let .loot(_, _, _, _, title)?: title

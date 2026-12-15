@@ -3237,6 +3237,44 @@ trade at settlements).
 - **Not shown:** trade route problems are written with the message's
   text, without its values (the goods named in "always present").
 
+### Status: the tutorial
+
+- **What Java has:** no separate tutorial, but four tutorial texts,
+  shown while the client option "Tutorial messages" (guiShowTutorial)
+  is on, as it is by default:
+  - **At the start:** when a game begins on its first turn, which way to
+    sail (east or west of the map's middle), as a tutorial message
+    (PreGameController, Player.addStartGameMessage).
+  - **After the first landing:** once the new land is named, the first
+    landing is shown, then a tutorial message on building a colony
+    (the key, the menu item and the menu).
+  - **Meeting natives:** the first-contact dialog adds a paragraph for
+    the player's first natives (FirstContactDialog).
+  - **Meeting Europeans:** the negotiation at first contact adds a
+    paragraph (NegotiationDialog).
+- **Engine:** the start message comes with the first turn's start
+  (`play(.startTurn)`), once, for a game on its first turn, new or
+  loaded.  Answering the new land's name adds the first landing (a
+  notice) and the colony message.  The first-contact request has a
+  `tutorial` text for the first natives, and the negotiation screen
+  one at contact.  The texts are always given; the app decides.
+- **App:** a "Tutorial messages" switch on the setup screen, on unless
+  turned off.  Tutorial messages are shown in the notice dialog, as
+  Java's are in a dialog of their own; the contact paragraphs are added
+  to the dialogs.  The colony message names the key B and the Orders
+  menu, as on the Mac; on an iPad the button is in the unit panel.
+- **Java's first landing panel** has a picture
+  (image.flavor.event.firstLanding); here it is a notice, without it.
+- **Checked:** PlayTests.firstMoves (the start message once, sailing
+  west; the first landing and the colony message after naming the
+  land), RequestTests.firstContactTutorial (the paragraph for the
+  first natives only), TradePlayTests.firstContact (the paragraph at
+  contact).  Five planted bugs, all caught (east and west swapped, the
+  start message repeated, the natives' condition reversed, the
+  negotiation's context reversed, the wrong menu named).  In the iPad
+  simulator: the start message in Japanese on a new game, once.  The
+  first landing and the contact paragraphs were not tried in the app.
+
 ### Status: translations
 
 - **What Java does:** a language option (automatic, or one of the

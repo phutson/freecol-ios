@@ -144,6 +144,10 @@ struct NegotiationSheet: View {
         NavigationStack {
             Form {
                 if let s = screen {
+                    // Java's tutorial text at first contact.
+                    if let tutorial = s.tutorial, Tutorial.isOn {
+                        Section { Text(tutorial).font(.callout) }
+                    }
                     Section {
                         ForEach(Array(s.summary.enumerated()), id: \.offset) { i, line in
                             Text(line).font(i == 0 ? .body : .callout).foregroundStyle(i == 0 ? .primary : .secondary)
@@ -369,7 +373,7 @@ struct RouteMenu: View {
     @State private var routes: [TradeRouteInfo] = []
 
     var body: some View {
-        Menu("Route") {
+        Menu(tr("assignTradeRouteAction.name", "Route")) {
             ForEach(routes) { r in
                 Button(r.name) { Task { await store.play(.assignTradeRoute(unitId: unitId, routeId: r.id)) } }
             }

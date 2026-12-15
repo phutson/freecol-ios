@@ -377,4 +377,10 @@ public struct CommandResult: Sendable, Equatable {
     public var colonyToShow: String?
 
     public var wasRefused: Bool { refusal != nil }
+
+    /// The same with more events after its own.
+    func adding(_ more: [EngineEvent]) -> CommandResult {
+        CommandResult(refusal: refusal, events: events + more, snapshot: snapshot, question: question,
+                      notices: notices, activeUnitId: activeUnitId, colonyToShow: colonyToShow)
+    }
 }

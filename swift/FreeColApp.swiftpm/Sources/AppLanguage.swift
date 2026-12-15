@@ -46,6 +46,16 @@ enum AppLanguage {
     }
 }
 
+/// Java's client option "Tutorial messages" (guiShowTutorial), on
+/// unless turned off.
+enum Tutorial {
+    private static let key = "tutorial"
+    static var isOn: Bool {
+        get { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: key) }
+    }
+}
+
 /// FreeCol's text for a key, in the game's language; the English given
 /// (or the key) if FreeCol has no such key.  The app's own words are
 /// FreeCol's where it has them, so they come translated.
