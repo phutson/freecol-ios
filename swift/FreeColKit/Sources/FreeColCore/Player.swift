@@ -144,7 +144,11 @@ public final class Player: FreeColGameObject, GameObjectReadable {
     private var lastSales: [String: LastSale]?
 
     /// The units this player owns, in Java's HashSet order.
-    private var ownedUnits = JavaHashMap<UnitKey, Unit>(javaHash: { $0.hash })
+    private var ownedUnits = JavaHashMap<UnitKey, Unit>(javaHash: { $0.hash }) {
+        didSet { unitsCopy = nil }
+    }
+    /// The units getter's copy of ownedUnits, until it changes.
+    private var unitsCopy: [Unit]?
     /// The settlements this player owns, in the order acquired.
     public private(set) var settlements: [Settlement] = []
     /// Keeps the colonies sorted when set (a client preference).
@@ -169,9 +173,9 @@ public final class Player: FreeColGameObject, GameObjectReadable {
 
     var maximumFoodConsumptionCache = -1
     /// The tiles the player can see, until invalidated.
-    /// Keyed by position, as Java's array, so a copy of a tile counts
-    /// as its original.
-    var canSeeTiles: Set<Map.Position>?
+    /// By position (y * width + x), as Java's array, so a copy of a
+    /// tile counts as its original.
+    var canSeeTiles: [Bool]?
     private lazy var nextActiveUnitIterator = UnitIterator(self) { $0.isCandidateForNextActiveUnit }
     private lazy var nextGoingToUnitIterator = UnitIterator(self) { $0.goingToDestination }
 
@@ -457,13 +461,18 @@ public final class Player: FreeColGameObject, GameObjectReadable {
 
     /// The units this player owns, in Java's order (a copy of the
     /// HashSet, as Java's getUnitSet makes, which can reorder it).
+    /// The copy depends only on the set, so it is kept until the set
+    /// changes.
     public var units: [Unit] {
+        if let unitsCopy { return unitsCopy }
         let n = ownedUnits.count
         if n == 0 { return [] }
         var copy = JavaHashMap<UnitKey, Unit>(initialCapacity: max(Int(Float(n) / 0.75) + 1, 16),
                                               javaHash: { $0.hash })
         for (key, unit) in ownedUnits.entries { _ = copy.put(key, unit) }
-        return copy.values
+        let result = copy.values
+        unitsCopy = result
+        return result
     }
 
     public var unitCount: Int {

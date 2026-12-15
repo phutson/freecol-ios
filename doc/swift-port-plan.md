@@ -3237,6 +3237,37 @@ trade at settlements).
 - **Not shown:** trade route problems are written with the message's
   text, without its values (the goods named in "always present").
 
+### Status: speed on large maps (the engine)
+
+- **Measured** with `LargeMapTiming` (run only with `FREECOL_TIMING=1`;
+  `FREECOL_MAPSIZE` and `FREECOL_TURNS` set the map and the number of
+  turns), a release build on the Mac, a new 200 by 200 game with the
+  human player doing nothing, profiled with `sample`.
+- **Before:** about 4.3 s to end a turn.  Two things took most of it:
+  - **Working out what a player can see** (40%).  Like Java, a player's
+    visible tiles are worked out again after each move that changes
+    them, and each native move does.  This built a Set of tiles for
+    every unit and settlement, hashing tiles by their string ids.  It
+    now marks an array by position, as Java's own array does, walking
+    each unit's circle of sight without building a list.
+  - **Copying sets in Java's order** (20%).  `JavaHashMap` listed its
+    keys and values with key paths that Swift resolves at run time on
+    every call, and the player's units and a settlement's tiles were
+    copied into a new map on every read.  The lists are now built with
+    plain loops, and the two copies are kept until the set changes
+    (the copy depends only on what is in the set, so it is the same).
+- **After:** about 2 s a turn, steady over 60 turns (1.5 to 2.2 s).
+  New game: 2.5 s.  The earlier note of 14 s a turn was measured
+  another way, in a game further on; it was not repeated.
+- **What is left:** spread thin.  Most is the natives' turns: the
+  search for targets (which weighs the defender of every settlement it
+  passes), defence strength, and each settlement's production.  None of
+  it is more than about 15% of a turn.
+- **Checked:** the full suite (every game recorded from Java still plays
+  the same).
+- **Not measured:** an iPad; there is none here.  The map drawing was
+  not looked at again.
+
 ### Status: sound and music done
 
 - **Files:** iOS can not play Ogg Vorbis, so `swift/scripts/convert-audio.sh`
@@ -3475,9 +3506,10 @@ as it can with the iOS app.
       Element text is never written by the game, so a bug there could
       not show.
     - **What remains:** building the objects, and the writers' sorting.
-    - **Not this:** ending a turn on a 200 by 200 map takes 14 s, against
+    - **Not this:** ending a turn on a 200 by 200 map took 14 s, against
       under 1 s on the default map, almost all of it the computer
-      players' turns.  That is the speed work of Phase 5 step 8.
+      players' turns.  That is now about 2 s: see "Status: speed on
+      large maps".
   - **No spinner for a move:** the spinner showed, and the top bar and
     unit panel dimmed, the moment the engine was busy, so even a 5 ms
     move flashed them.  Both now wait until it has been busy for 0.4 s,

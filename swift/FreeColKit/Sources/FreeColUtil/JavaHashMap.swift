@@ -172,16 +172,25 @@ public struct JavaHashMap<Key: Hashable, Value> {
 
     /// The entries in Java's iteration order.
     public var entries: [(key: Key, value: Value)] {
-        table.flatMap { $0.map { (key: $0.key, value: $0.value) } }
+        var result: [(key: Key, value: Value)] = []
+        result.reserveCapacity(count)
+        for b in table { for e in b { result.append((key: e.key, value: e.value)) } }
+        return result
     }
 
     /// The keys in Java's iteration order.
     public var keys: [Key] {
-        table.flatMap { $0.map(\.key) }
+        var result: [Key] = []
+        result.reserveCapacity(count)
+        for b in table { for e in b { result.append(e.key) } }
+        return result
     }
 
     /// The values in Java's iteration order.
     public var values: [Value] {
-        table.flatMap { $0.map(\.value) }
+        var result: [Value] = []
+        result.reserveCapacity(count)
+        for b in table { for e in b { result.append(e.value) } }
+        return result
     }
 }

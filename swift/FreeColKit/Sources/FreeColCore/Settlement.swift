@@ -51,7 +51,11 @@ open class Settlement: GoodsLocation, Ownable {
     public var name: String?
     public private(set) weak var owner: Player?
     private weak var tileHere: Tile?
-    private var ownedTileList: [WeakTile] = []
+    private var ownedTileList: [WeakTile] = [] {
+        didSet { ownedTilesCopy = nil }
+    }
+    /// The ownedTiles getter's result, until the list changes.
+    private var ownedTilesCopy: [Tile]?
     private let features = FeatureContainer()
 
     public override init(readingIn game: Game) {
@@ -114,13 +118,18 @@ open class Settlement: GoodsLocation, Ownable {
     /// its present size, not of the largest it ever was (which Java's
     /// keeps).
     public var ownedTiles: [Tile] {
+        // Tiles live as long as their map, so the copy stays right
+        // until the list changes.
+        if let ownedTilesCopy { return ownedTilesCopy }
         var set = JavaHashMap<Tile, Bool>(javaHash: { $0.javaGameObjectHash })
         for t in ownedTileList.compactMap(\.tile) { _ = set.put(t, true) }
         let n = set.count
         var copy = JavaHashMap<Tile, Bool>(initialCapacity: max(Int(Float(n) / 0.75) + 1, 16),
                                            javaHash: { $0.javaGameObjectHash })
         for t in set.keys { _ = copy.put(t, true) }
-        return copy.keys
+        let result = copy.keys
+        ownedTilesCopy = result
+        return result
     }
 
     public func addTile(_ tile: Tile) {

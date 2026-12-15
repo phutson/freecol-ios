@@ -351,41 +351,64 @@ extension Player {
     /// settlements (all colonies with Coronado), units and (with
     /// enhanced missionaries) missions; otherwise all it has explored.
     public var visibleTileSet: [Tile] {
-        guard let spec = specification, let game else { return [] }
         var seen = Set<ObjectIdentifier>()
         var tiles: [Tile] = []
-        func add<S: Sequence>(_ ts: S) where S.Element == Tile {
-            for t in ts where seen.insert(ObjectIdentifier(t)).inserted { tiles.append(t) }
+        forEachVisibleTile { t in
+            if seen.insert(ObjectIdentifier(t)).inserted { tiles.append(t) }
+        }
+        return tiles
+    }
+
+    /// Visit the tiles the player can see, as visibleTileSet lists
+    /// them, with repeats.
+    private func forEachVisibleTile(_ body: (Tile) -> Void) {
+        guard let spec = specification, let game else { return }
+        // A tile and those round it, as surroundingTiles(0, radius).
+        func see(_ tile: Tile, _ radius: Int) {
+            body(tile)
+            if radius > 0 { tile.surroundingTiles(radius).forEach(body) }
         }
         if spec.getBoolean(GameOptions.fogOfWar) {
             let settlements: [Settlement] = hasAbility(Ability.seeAllColonies)
                 ? game.allColonies(excluding: nil) : self.settlements
-            for s in settlements { add(s.visibleTileSet) }
-            for u in units where u.isOnTile { add(u.visibleTileSet) }
+            for s in settlements {
+                if let tile = s.tile { see(tile, s.lineOfSight) }
+            }
+            for u in units where u.isOnTile {
+                if let tile = u.tile { see(tile, u.lineOfSight) }
+            }
             if isEuropean && spec.getBoolean(GameOptions.enhancedMissionaries) {
                 for other in game.liveNativePlayers(excluding: self) {
-                    for s in other.indianSettlementsWithMissionary(self) { add(s.visibleTileSet) }
+                    for s in other.indianSettlementsWithMissionary(self) {
+                        if let tile = s.tile { see(tile, s.lineOfSight) }
+                    }
                 }
             }
         } else {
-            add(game.map?.tiles.filter(hasExplored) ?? [])
+            game.map?.tiles.filter(hasExplored).forEach(body)
         }
-        return tiles
     }
 
     /// Whether the player can see a tile.  As in Java, the answer is
     /// kept until invalidateCanSeeTiles, and working it out with fog of
     /// war gives the player a view of each visible tile.
     public func canSee(_ tile: Tile?) -> Bool {
-        guard let tile, let spec = specification, game?.map != nil else { return false }
+        guard let tile, let spec = specification, let map = game?.map else { return false }
+        let width = map.width, height = map.height
         if canSeeTiles == nil {
-            let visible = visibleTileSet
-            if spec.getBoolean(GameOptions.fogOfWar) {
-                for t in visible { t.seeTile(self) }
+            let fog = spec.getBoolean(GameOptions.fogOfWar)
+            var seen = [Bool](repeating: false, count: max(width * height, 0))
+            forEachVisibleTile { t in
+                let i = t.y * width + t.x
+                if !seen[i] {
+                    seen[i] = true
+                    if fog { t.seeTile(self) }
+                }
             }
-            canSeeTiles = Set(visible.map(\.position))
+            canSeeTiles = seen
         }
-        return canSeeTiles!.contains(tile.position)
+        guard tile.x >= 0, tile.x < width, tile.y >= 0, tile.y < height else { return false }
+        return canSeeTiles![tile.y * width + tile.x]
     }
 
     public func invalidateCanSeeTiles() {
